@@ -100,3 +100,7 @@ Active registered users with an Athlete profile can start `POST /api/v1/activiti
 Use stable device activity/operation UUIDs, original explicit-offset timestamps and contiguous sequences starting at1. Exact accepted retries return the original snapshot with Idempotency-Replayed:true. Finish202 stays Processing with frozen timing; **only an InProgress or Paused run blocks another start**. Multiple pending Processing runs can coexist with one active run, without waiting for a future processor. No job, completed GPS metric or Processing-discard workaround is claimed. Pre-finish discard is logical and frees the slot.
 
 See [mobile synchronization](docs/activity-synchronization.md), [private API contract](specs/004-running-activities/contracts/openapi.yaml), [cursor key/rate configuration](docs/environment-variables.md) and [validation evidence](specs/004-running-activities/quickstart.md). Existing JWT/PKCE, Identity and Athlete interfaces are preserved.
+
+## GPS tracking and offline synchronization
+
+SPEC005 adds private atomic GPS batches, bounded sync status, explicit complete manifests and ordered point pages under `/api/v1/activities/{activityId}`. It preserves Activity lifecycle and existing OIDC trust. See [GPS synchronization](docs/tracking-synchronization.md) for Q1/Q2, client retry/page contracts, limits and migration/key requirements.

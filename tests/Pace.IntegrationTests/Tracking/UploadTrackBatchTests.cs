@@ -32,6 +32,10 @@ public sealed class UploadTrackBatchTests(PostgresFixture postgres)
         using var recognized = await client.PostAsJsonAsync(url, new { batchId = Guid.NewGuid(), points = overlap }, ct);
         Assert.Equal(200, (int)recognized.StatusCode);
         Assert.Equal(5, (await recognized.Content.ReadFromJsonAsync<JsonElement>(ct)).GetProperty("acceptedPointCount").GetInt32());
+        await using var scope = factory.Services.CreateAsyncScope(); var db = scope.ServiceProvider.GetRequiredService<PaceDbContext>();
+        Assert.Equal(5, await db.TrackPoints.CountAsync(x => x.ActivityId == data.Activity.Start.ActivityId, ct));
+        Assert.Equal(7, await db.TrackBatchPoints.CountAsync(x => x.ActivityId == data.Activity.Start.ActivityId, ct));
+        Assert.Equal(5, (await db.TrackUploads.AsNoTracking().SingleAsync(x => x.ActivityId == data.Activity.Start.ActivityId, ct)).ReceivedPointCount);
         Assert.Equal(data.Activity.Persisted, await data.CaptureActivityAsync(factory));
     }
 

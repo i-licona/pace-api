@@ -92,4 +92,54 @@ public sealed class CompleteTrackUploadTests(PostgresFixture postgres)
         var db = scope.ServiceProvider.GetRequiredService<PaceDbContext>();
         Assert.False(await db.TrackUploads.AnyAsync(x => x.ActivityId == activity, ct));
     }
+    [Fact]
+    public async Task Late_finish_preserves_old_outlier_and_completion_freezes_final_bounds()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        using var factory = new PaceApiFactory(postgres.ConnectionString);
+        var owner = await ActivityTestData.RegisterAsync(factory, ct); using var client = owner.Client(factory);
+        var id = Guid.NewGuid(); var at = Pace.IntegrationTests.Activities.StartActivityEndpointTests.Now().AddHours(-4);
+        using var started = await client.PostAsJsonAsync("/api/v1/activities", new { activityId = id, operationId = Guid.NewGuid(), sequenceNumber = 1, startedAtUtc = at }, ct);
+        Assert.Equal(201, (int)started.StatusCode);
+        var prefix = $"/api/v1/activities/{id}";
+        var batch = new { batchId = Guid.NewGuid(), points = new[] { new TrackingPointInput(1, 19, -99, at.AddMinutes(2)) } };
+        using var accepted = await client.PostAsJsonAsync(prefix + "/track-points/batches", batch, ct); Assert.Equal(200, (int)accepted.StatusCode);
+        using var finished = await Pace.IntegrationTests.Activities.ActivityLifecycleEndpointTests.Change(client, id, "finish", 2, at.AddMinutes(1)); Assert.Equal(202, (int)finished.StatusCode);
+        var original = await ActivityProcessingTestData.CaptureAsync(factory, id);
+        using var invalid = await client.PostAsJsonAsync(prefix + "/track-points/batches",
+            new { batchId = Guid.NewGuid(), points = new[] { new TrackingPointInput(2, 19, -99, at.AddMinutes(2)) } }, ct);
+        await ProblemContractAssertions.AssertProblem(invalid, 422, "invalid_gps_timestamp");
+        using var complete = await client.PostAsJsonAsync(prefix + "/track/complete", new { completionOperationId = Guid.NewGuid(), expectedPointCount = 1, lastSequenceNumber = 1 }, ct);
+        Assert.Equal(200, (int)complete.StatusCode);
+        using var replay = await client.PostAsJsonAsync(prefix + "/track-points/batches", batch, ct); Assert.Equal(200, (int)replay.StatusCode);
+        await using var scope = factory.Services.CreateAsyncScope(); var db = scope.ServiceProvider.GetRequiredService<PaceDbContext>();
+        var point = await db.TrackPoints.AsNoTracking().SingleAsync(x => x.ActivityId == id, ct);
+        var root = await db.TrackUploads.AsNoTracking().SingleAsync(x => x.ActivityId == id, ct);
+        Assert.Equal(at.AddMinutes(2), point.RecordedAtUtc); Assert.Equal(at.AddMinutes(1), root.FinalFinishedAtUtc);
+        Assert.Equal(1, root.ReceivedPointCount); Assert.Equal(5, root.FinalToleranceSeconds);
+        var page = await client.GetFromJsonAsync<JsonElement>(prefix + "/track-points", ct);
+        Assert.Equal("OutsideFinalInterval", page.GetProperty("items")[0].GetProperty("timeClassification").GetString());
+        Assert.Equal(at.AddMinutes(1), page.GetProperty("classificationReference").GetProperty("finishedAtUtc").GetDateTimeOffset());
+        Assert.Equal(original, await ActivityProcessingTestData.CaptureAsync(factory, id));
+    }
+
+    [Fact]
+    public async Task Truncated_gap_feedback_never_allows_false_manifest_completion()
+    {
+        var ct = TestContext.Current.CancellationToken; using var factory = new PaceApiFactory(postgres.ConnectionString);
+        var data = await TrackingTestData.CreateProcessingAsync(factory, ct); using var client = data.Client(factory);
+        var prefix = $"/api/v1/activities/{data.Activity.Start.ActivityId}";
+        foreach (var chunk in Enumerable.Range(0, 201).Select(n => data.Point(2*n+1)).Chunk(100))
+        { using var batch = await client.PostAsJsonAsync(prefix + "/track-points/batches", new { batchId = Guid.NewGuid(), points = chunk }, ct); Assert.Equal(200, (int)batch.StatusCode); }
+        var manifest = new { completionOperationId = Guid.NewGuid(), expectedPointCount = 401, lastSequenceNumber = 401 };
+        using var rejected = await client.PostAsJsonAsync(prefix + "/track/complete", manifest, ct);
+        await ProblemContractAssertions.AssertProblem(rejected, 409, "track_incomplete");
+        var details = await rejected.Content.ReadFromJsonAsync<JsonElement>(ct);
+        Assert.Equal(100, details.GetProperty("missingSequenceRanges").GetArrayLength()); Assert.True(details.GetProperty("missingRangesTruncated").GetBoolean());
+        foreach (var chunk in Enumerable.Range(1, 200).Select(n => data.Point(2*n)).Chunk(100))
+        { using var repair = await client.PostAsJsonAsync(prefix + "/track-points/batches", new { batchId = Guid.NewGuid(), points = chunk }, ct); Assert.Equal(200, (int)repair.StatusCode); }
+        using var completed = await client.PostAsJsonAsync(prefix + "/track/complete", manifest, ct); Assert.Equal(200, (int)completed.StatusCode);
+        Assert.Equal("false", Assert.Single(completed.Headers.GetValues("Idempotency-Replayed")));
+    }
+
 }

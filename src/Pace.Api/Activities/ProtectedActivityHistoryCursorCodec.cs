@@ -1,5 +1,5 @@
 using System.Security.Cryptography;
-using System.Security.Cryptography.X509Certificates;
+using Pace.Api.Security;
 using System.Text.Json;
 using Microsoft.AspNetCore.DataProtection;
 using Microsoft.AspNetCore.WebUtilities;
@@ -13,22 +13,16 @@ namespace Pace.Api.Activities;
 public sealed class ProtectedActivityHistoryCursorCodec: IActivityHistoryCursorCodec,IDisposable
 {
     private readonly IDataProtector protector;
-    private readonly List<X509Certificate2> certificates=[];
+    private readonly CursorDataProtectionProvider provider;
+    private readonly bool ownsProvider;
     private static readonly JsonSerializerOptions Json=new(JsonSerializerDefaults.Web);
     private sealed record Cursor(int Version,Guid IdentityId,Guid AthleteId,ActivityHistoryFilter Filter,ActivityHistoryPosition Position);
     public ProtectedActivityHistoryCursorCodec(IOptions<ActivityCursorOptions> configured,IHostEnvironment environment)
+        : this(new CursorDataProtectionProvider(configured, environment), true) { }
+    public ProtectedActivityHistoryCursorCodec(CursorDataProtectionProvider provider) : this(provider, false) { }
+    private ProtectedActivityHistoryCursorCodec(CursorDataProtectionProvider provider, bool ownsProvider)
     {
-        var options=configured.Value;
-        var directory=options.KeyRingPath??Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile),".aspnet","DataProtection-Keys","pace-activities");
-        Directory.CreateDirectory(directory);
-        if(options.ProtectionCertificatePath is {} path)certificates.Add(ActivityCursorKeyConfiguration.Load(path,options.ProtectionCertificatePassword));
-        certificates.AddRange(options.PreviousDecryptionCertificates.Select(c=>ActivityCursorKeyConfiguration.Load(c.Path!,c.Password)));
-        var provider=DataProtectionProvider.Create(new DirectoryInfo(directory),builder=>
-        {
-            builder.SetApplicationName(options.ApplicationName??$"PACE.{environment.EnvironmentName}");
-            if(options.ProtectionCertificatePath is not null)builder.ProtectKeysWithCertificate(certificates[0]);
-            if(certificates.Count>0)builder.UnprotectKeysWithAnyCertificate(certificates.ToArray());
-        });
+        this.provider = provider; this.ownsProvider = ownsProvider;
         protector=provider.CreateProtector("Pace.Activities.HistoryCursor.v1");
     }
     public string Encode(CurrentAthleteIdentity owner,ActivityHistoryFilter filter,ActivityHistoryPosition position)=>
@@ -46,5 +40,5 @@ public sealed class ProtectedActivityHistoryCursorCodec: IActivityHistoryCursorC
         catch(Exception e)when(e is CryptographicException or FormatException or JsonException or ArgumentException){return Invalid();}
     }
     private static Result<ActivityHistoryPosition> Invalid()=>Result<ActivityHistoryPosition>.Failure(ActivityErrors.Validation("cursor","invalid_cursor","Provide an unchanged cursor for the same owner and filters."));
-    public void Dispose(){foreach(var certificate in certificates)certificate.Dispose();}
+    public void Dispose(){if(ownsProvider)provider.Dispose();}
 }

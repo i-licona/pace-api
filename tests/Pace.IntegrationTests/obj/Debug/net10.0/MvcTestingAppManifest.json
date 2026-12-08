@@ -1,6 +1,6 @@
 {
-  "Pace.Api, Version=1.0.0.0, Culture=neutral, PublicKeyToken=null": "\/Users\/licona\/Documents\/repos\/ll-pace-api\/src\/Pace.Api",
-  "Pace.Application, Version=1.0.0.0, Culture=neutral, PublicKeyToken=null": "\/Users\/licona\/Documents\/repos\/ll-pace-api\/src\/Pace.Application",
-  "Pace.Domain, Version=1.0.0.0, Culture=neutral, PublicKeyToken=null": "\/Users\/licona\/Documents\/repos\/ll-pace-api\/src\/Pace.Domain",
-  "Pace.Infrastructure, Version=1.0.0.0, Culture=neutral, PublicKeyToken=null": "\/Users\/licona\/Documents\/repos\/ll-pace-api\/src\/Pace.Infrastructure"
+  "Pace.Api, Version=1.0.0.0, Culture=neutral, PublicKeyToken=null": "\/Users\/licona\/Documents\/repos\/pace-api\/src\/Pace.Api",
+  "Pace.Application, Version=1.0.0.0, Culture=neutral, PublicKeyToken=null": "\/Users\/licona\/Documents\/repos\/pace-api\/src\/Pace.Application",
+  "Pace.Domain, Version=1.0.0.0, Culture=neutral, PublicKeyToken=null": "\/Users\/licona\/Documents\/repos\/pace-api\/src\/Pace.Domain",
+  "Pace.Infrastructure, Version=1.0.0.0, Culture=neutral, PublicKeyToken=null": "\/Users\/licona\/Documents\/repos\/pace-api\/src\/Pace.Infrastructure"
 }

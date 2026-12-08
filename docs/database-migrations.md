@@ -77,3 +77,16 @@ Generate/review idempotent SQL and model drift using Infrastructure as both proj
 Prefer roll-forward recovery. Down restores the old predicate including Processing, so it cannot succeed if an athlete has multiple Processing rows or Processing plus an active row. Under drained writes, inspect old-predicate groups with count>1 before attempting reversal; the stricter unique-index build remains the final integrity check. An incompatible reversal fails and its transaction retains the revised index/migration-history row and all data. Never delete, discard or complete accepted activities merely to force rollback. Binary rollback alone is distinct from reverting the schema/product policy.
 
 Automated upgrade/compatible-reversal/incompatible-reversal tests run only in separate disposable databases; none is authorization to downgrade shared or production infrastructure. Release retention/TLS/encryption and backup/restore requirements remain unchanged.
+
+## GPS tracking migration
+
+`AddGpsTracking` follows `20261203205842_AllowMultipleProcessingActivities`. It adds only tracking.track_uploads, track_batches, track_points, track_batch_points and track_missing_ranges, with internal restricted FKs/checks/PKs and standard FK B-tree support. Geometry is Point4326, longitude X/latitude Y; existing PostGIS and prior schemas/indexes/migrations are preserved.
+
+Generate/review idempotent SQL with the existing Infrastructure design-time factory; use a configured disposable/local design connection and never print secrets:
+
+```sh
+dotnet tool run dotnet-ef migrations script 20261203205842_AllowMultipleProcessingActivities --idempotent --project src/Pace.Infrastructure --startup-project src/Pace.Infrastructure --output /tmp/pace-gps-upgrade.sql
+dotnet tool run dotnet-ef migrations has-pending-model-changes --project src/Pace.Infrastructure --startup-project src/Pace.Infrastructure
+```
+
+Apply approved SQL explicitly before serving Tracking writes; startup never migrates. Binary rollback leaves accepted GPS and receipts intact. Down deletes sensitive accepted history and is a separate destructive release decision, never an automatic rollback path. See [GPS synchronization](tracking-synchronization.md) and the real upgrade/constraint tests in Pace.IntegrationTests.

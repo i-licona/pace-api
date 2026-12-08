@@ -8,6 +8,17 @@ public sealed class CompleteTrackUploadHandler(ICurrentAthleteResolver resolver,
 {
     public async Task<Result<TrackWriteOutcome>> HandleAsync(CompleteTrackUploadCommand command, CancellationToken ct)
     {
+        var started = System.Diagnostics.Stopwatch.GetTimestamp();
+        try
+        {
+            var result = await HandleCoreAsync(command, ct);
+            TrackingTelemetry.Record("complete", result, started);
+            return result;
+        }
+        catch (OperationCanceledException) { TrackingTelemetry.Record("complete", null, started); throw; }
+    }
+    private async Task<Result<TrackWriteOutcome>> HandleCoreAsync(CompleteTrackUploadCommand command, CancellationToken ct)
+    {
         var actor = await resolver.ResolveAsync(ct);
         if (!actor.IsSuccess) return Result<TrackWriteOutcome>.Failure(actor.Error!);
         return await executor.ExecuteAsync(actor.Value.AthleteId, command.ActivityId,

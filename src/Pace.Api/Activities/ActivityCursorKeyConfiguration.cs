@@ -11,7 +11,9 @@ public static class ActivityCursorKeyConfiguration
     {
         services.AddOptions<ActivityCursorOptions>().Bind(configuration.GetSection("Activities:Cursor"))
             .Validate(o=>Valid(o,environment.IsProduction()),"Configure a durable cursor key ring and readable protection/decryption certificates with private keys.").ValidateOnStart();
-        services.AddSingleton<IActivityHistoryCursorCodec,ProtectedActivityHistoryCursorCodec>();
+        services.AddSingleton<Pace.Api.Security.CursorDataProtectionProvider>();
+        services.AddSingleton<IActivityHistoryCursorCodec>(provider => new ProtectedActivityHistoryCursorCodec(provider.GetRequiredService<Pace.Api.Security.CursorDataProtectionProvider>()));
+        services.AddSingleton<Pace.Application.Tracking.ITrackCursorCodec, Pace.Api.Tracking.ProtectedTrackCursorCodec>();
         return services;
     }
     private static bool Valid(ActivityCursorOptions options,bool production)

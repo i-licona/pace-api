@@ -11,7 +11,7 @@ public sealed record CanonicalTrackCompletion(Guid CompletionOperationId, long E
     long LastSequenceNumber) : CanonicalTrackRequest(CompletionOperationId);
 public abstract record TrackWriteOutcome(bool Replayed);
 public sealed record TrackBatchOutcome(Guid ActivityId, Guid BatchId, int AcceptedPointCount,
-    bool AlreadyProcessed) : TrackWriteOutcome(AlreadyProcessed);
+    bool AlreadyProcessed, int InsertedPointCount = 0) : TrackWriteOutcome(AlreadyProcessed);
 public sealed record TrackCompletionOutcome(Guid ActivityId, long ReceivedPointCount,
     DateTimeOffset CompletedAtUtc, bool AlreadyProcessed) : TrackWriteOutcome(AlreadyProcessed);
 public sealed record AcceptedTrackBatch(Guid BatchId, IReadOnlyList<TrackPointSnapshot> Points,

@@ -1,6 +1,6 @@
 # SPEC-005 implementation validation guide
 
-**Date**: 2026-12-03. Planning guide only: no Tracking production code, new tests, migrations or runtime certification were produced/executed by this command. The current316-pass SPEC004 result is historical, not a new SPEC005 baseline. Actual evidence must be recorded after implementation.
+**Updated**: 2026-12-08. Repeatable validation guide for the implemented feature. Actual command results, runtime proofs and acceptance mapping are recorded in [implementation-evidence.md](implementation-evidence.md). The316-pass SPEC004 count remains a historical baseline; it is not the final SPEC005 result.
 
 ## Prerequisites and baseline
 
@@ -80,6 +80,6 @@ Capture actual exported spans and logs after SafeActivityProcessor,not pre-sanit
 
 After focused tests, repeat restore/Release/all Debug and final idempotent SQL/model check once. Record real counts/duration/warnings/failures/skips,new migration ID,geospatial/upgrade/same-transaction/first-row/race/actual-commit/cursor-legacy/rotation/query-plan evidence and complete T01–T40/FR001–FR040/SC001–SC014→executed test method mapping. Preserve actual baseline failures and fixes; no old316-pass claim replaces execution. Keep ADR0006 Proposed until maintainers accept it,with real implementation review date.
 
-Production rollout requires separately approved SQL,existing OIDC/private key mounts,HTTPS/encryption,retention/deletion and backup/restore policy. No production/shared DB migration,data deletion,live-provider/key mutation,image push or deployment is authorized by running this planning guide. No implementation method bodies,migration code or complete test suite are supplied here.
+Production rollout requires separately approved SQL,existing OIDC/private key mounts,HTTPS/encryption,retention/deletion and backup/restore policy. No production/shared DB migration,data deletion,live-provider/key mutation,image push or deployment is authorized by running this planning guide. This guide describes verification; implementation, migrations and automated tests live in the source/test projects.
 
 Implementation evidence is recorded in [implementation-evidence.md](implementation-evidence.md); this guide remains the repeatable procedure.

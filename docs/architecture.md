@@ -1,6 +1,6 @@
 # Architecture Overview
 
-PACE uses Clean Architecture with four production projects and three test projects. Identity and Athletes contain approved use cases; Activities, Tracking and Statistics remain deferred.
+PACE uses Clean Architecture with four production projects and three test projects. Identity, Athletes, Activities and Tracking contain implemented approved use cases; Statistics remains deferred.
 
 ```mermaid
 graph TD
@@ -90,3 +90,7 @@ The concrete Activities repository owns one READ COMMITTED transaction and one S
 Activity mutation DTOs use strict local binding and safe FluentValidation. A shared typed coordinator handles common eligibility/receipt sequencing behind five named commands/handlers; validators are consolidated rather than repeated. API alone owns statuses/replay headers and delegates errors to the existing central writer. Version stays internal because live duration JSON changes without a revision change; no incorrect strong ETag is emitted.
 
 History uses owner-filtered PostgreSQL tuple keysets and at most limit+1 roots; no N+1 journal/closed-pause reads. A plain Application cursor port is implemented in Api with a framework standalone Data Protection provider and lazy validated options. Purpose/application discriminator and owner/filter binding isolate tokens. Shared persisted keys are encrypted with the active certificate and decrypted using active plus configured prior certificates; earlier decryption certificates may be expired. See ADR-0005 (Proposed) and activity-synchronization.md.
+
+## GPS tracking
+
+Tracking owns immutable GPS facts, batch membership/receipts, upload progress and explicit manifest completion. Its approved public Activities port acquires owned access in the same physical write transaction; Tracking never updates Activity or queries its private model. Read-only REPEATABLE READ responses use one snapshot. Domain/Application contain no HTTP, EF, JSON or NTS types; geometry remains in Infrastructure. See [GPS synchronization](tracking-synchronization.md) and [ADR0006](adr/0006-tracking-ingestion-consistency.md).

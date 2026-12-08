@@ -4,6 +4,7 @@ using Pace.Api.Tracking;
 using Pace.Application.Tracking.UploadTrackBatch;
 using Pace.Application.Tracking.GetTrackSynchronizationStatus;
 using Pace.Application.Tracking.CompleteTrackUpload;
+using Pace.Application.Tracking.GetActivityTrack;
 namespace Pace.Api.Endpoints;
 
 public static class TrackingEndpoints
@@ -33,6 +34,11 @@ public static class TrackingEndpoints
             .Produces<TrackSynchronizationStatusResponse>(200);
         foreach (var status in new[] { 400, 401, 403, 404, 409, 429, 500, 503 })
             statusRoute.Produces<ProblemDetails>(status, "application/problem+json");
+        var pointsRoute = endpoints.MapGet("/api/v1/activities/{activityId}/track-points",
+            async (Guid activityId, TrackPageRequest request, GetActivityTrackHandler handler, CancellationToken ct) =>
+                (await handler.HandleAsync(request.Query with { ActivityId = activityId }, ct)).ToTrackReadHttp(TrackPageResponse.From))
+            .WithName("GetActivityTrack").RequireAuthorization("tracking.self").RequireRateLimiting("tracking.read").Produces<TrackPageResponse>(200);
+        foreach (var status in new[] { 400, 401, 403, 404, 409, 422, 429, 500, 503 }) pointsRoute.Produces<ProblemDetails>(status, "application/problem+json");
         return endpoints;
     }
 }

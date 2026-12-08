@@ -12,6 +12,7 @@ public static class OpenApiSecurity
         services.AddOpenApi("v1", options =>
         {
             ActivityOpenApi.Configure(options);
+            Pace.Api.Tracking.TrackingOpenApi.Configure(options);
             options.AddSchemaTransformer((schema, context, cancellationToken) =>
             {
                 if (context.JsonTypeInfo.Type == typeof(Microsoft.AspNetCore.Mvc.ProblemDetails))

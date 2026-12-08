@@ -36,3 +36,7 @@ Production SQL rollout is explicit;five historical migrations remain untouched. 
 [PostgreSQL18 row locking](https://www.postgresql.org/docs/18/explicit-locking.html),[EF transactions](https://learn.microsoft.com/en-us/ef/core/saving/transactions),[Npgsql spatial mapping](https://www.npgsql.org/efcore/mapping/nts.html),[PostGIS Point axes](https://postgis.net/docs/ST_Point.html) support the underlying framework semantics. The precise port/session/gap/membership architecture is a project-specific design inference. [Plan](../../specs/005-gps-tracking/plan.md),[model](../../specs/005-gps-tracking/data-model.md),[testing strategy](../../specs/005-gps-tracking/testing-strategy.md) and[validation guide](../../specs/005-gps-tracking/quickstart.md) define the proposed implementation/evidence.
 
 Design only;no production code,migration or runtime test executed. Maintainer acceptance and implementation review have not occurred. This ADR remains Proposed;all previous ADR statuses are preserved.
+
+## Implementation notes
+
+The implementation first locks an existing upload so exact retained replay issues no Tracking DML; absent uploads retain INSERT ON CONFLICT followed by a fresh FOR UPDATE SELECT. Two conventional B-tree indexes support non-PK-prefix internal FKs on point first-batch and membership point references. The dedicated cursor provider preserves legacy Activity purpose/payload/key settings and adds a separate Tracking purpose; it does not replace the global authentication provider. This ADR remains Proposed.

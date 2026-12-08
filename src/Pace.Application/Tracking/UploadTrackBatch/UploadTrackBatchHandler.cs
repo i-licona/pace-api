@@ -9,6 +9,17 @@ public sealed class UploadTrackBatchHandler(ICurrentAthleteResolver resolver, IT
 {
     public async Task<Result<TrackWriteOutcome>> HandleAsync(UploadTrackBatchCommand command, CancellationToken ct)
     {
+        var started = System.Diagnostics.Stopwatch.GetTimestamp();
+        try
+        {
+            var result = await HandleCoreAsync(command, ct);
+            TrackingTelemetry.Record("batch", result, started);
+            return result;
+        }
+        catch (OperationCanceledException) { TrackingTelemetry.Record("batch", null, started); throw; }
+    }
+    private async Task<Result<TrackWriteOutcome>> HandleCoreAsync(UploadTrackBatchCommand command, CancellationToken ct)
+    {
         var actor = await resolver.ResolveAsync(ct);
         if (!actor.IsSuccess) return Result<TrackWriteOutcome>.Failure(actor.Error!);
         return await executor.ExecuteAsync(actor.Value.AthleteId, command.ActivityId,
@@ -52,7 +63,7 @@ public sealed class UploadTrackBatchHandler(ICurrentAthleteResolver resolver, IT
                     await repository.StageBatchAsync(new(next, batch.BatchId, canonical,
                         changes.NewPoints.Select(Snapshot).ToArray(), changes.RemovedGaps.Select(g => new TrackSequenceRange(g.From, g.To)).ToArray(),
                         changes.AddedGaps.Select(g => new TrackSequenceRange(g.From, g.To)).ToArray(), now), token);
-                    return Result<TrackWriteOutcome>.Success(new TrackBatchOutcome(command.ActivityId, batch.BatchId, canonical.Count, false));
+                    return Result<TrackWriteOutcome>.Success(new TrackBatchOutcome(command.ActivityId, batch.BatchId, canonical.Count, false, changes.NewPoints.Count));
                 }
                 catch (TrackRuleException rule)
                 {

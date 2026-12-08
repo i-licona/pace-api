@@ -83,5 +83,16 @@ public sealed class TrackUploadTests
         Assert.Single(root.PlanBatch(old, [], [], [], new(At.AddYears(-10), null), At).NewPoints);
     }
 
+    [Theory]
+    [InlineData(0, true)]
+    [InlineData(10, false)]
+    public void Final_upper_tolerance_is_inclusive_to_the_microsecond(long excess, bool valid)
+    {
+        var id = Guid.NewGuid(); var root = new TrackUpload(id, 0, 0, false);
+        var batch = new TrackBatch(id, Guid.NewGuid(), [new(id, 1, new(0, 0), At.AddMinutes(1).AddSeconds(5).AddTicks(excess))]);
+        if (valid) Assert.Single(root.PlanBatch(batch, [], [], [], new(At, At.AddMinutes(1)), At.AddMinutes(2)).NewPoints);
+        else Assert.Equal(TrackRule.Timestamp, Assert.Throws<TrackRuleException>(() => root.PlanBatch(batch, [], [], [], new(At, At.AddMinutes(1)), At.AddMinutes(2))).Rule);
+    }
+
     private static TrackPoint Point(Guid activity, long sequence) => new(activity, sequence, new(0, 0), At);
 }

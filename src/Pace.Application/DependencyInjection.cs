@@ -10,6 +10,7 @@ public static class DependencyInjection
         services.AddScoped<Pace.Application.Tracking.UploadTrackBatch.UploadTrackBatchHandler>();
         services.AddScoped<Pace.Application.Tracking.GetTrackSynchronizationStatus.GetTrackSynchronizationStatusHandler>();
         services.AddScoped<Pace.Application.Tracking.CompleteTrackUpload.CompleteTrackUploadHandler>();
+        services.AddScoped<Pace.Application.Tracking.GetActivityTrack.GetActivityTrackHandler>();
         services.AddValidatorsFromAssembly(typeof(DependencyInjection).Assembly);
 
         services.AddScoped<Pace.Application.Identity.RegisterIdentity.RegisterIdentityHandler>();
