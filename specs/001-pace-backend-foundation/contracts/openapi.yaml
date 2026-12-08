@@ -1,0 +1,139 @@
+openapi: 3.1.0
+info:
+  title: PACE API
+  version: 1.0.0
+  description: Initial system and operational endpoints for PACE. Unknown routes and unhandled errors use RFC 9457 Problem Details.
+servers:
+  - url: /
+paths:
+  /health/live:
+    get:
+      operationId: getLiveness
+      summary: Check process liveness
+      description: Does not depend on PostgreSQL or other external services.
+      responses:
+        '200':
+          description: The process is responding.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HealthStatus'
+              example:
+                status: Healthy
+        'default':
+          $ref: '#/components/responses/Problem'
+  /health/ready:
+    get:
+      operationId: getReadiness
+      summary: Check required dependency readiness
+      description: Reports whether PostgreSQL accepts a connection; does not expose database details.
+      responses:
+        '200':
+          description: PostgreSQL is available.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HealthStatus'
+              example:
+                status: Healthy
+        '503':
+          description: PostgreSQL is unavailable.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HealthStatus'
+              example:
+                status: Unhealthy
+        'default':
+          $ref: '#/components/responses/Problem'
+  /api/v1/system/info:
+    get:
+      operationId: getSystemInfo
+      summary: Get non-sensitive PACE system information
+      responses:
+        '200':
+          description: Current application identity and status.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SystemInfo'
+              example:
+                application: PACE
+                version: 1.0.0
+                status: Running
+        'default':
+          $ref: '#/components/responses/Problem'
+  /openapi/v1.json:
+    get:
+      operationId: getOpenApiDocument
+      summary: Get the generated OpenAPI document
+      description: Available only when the API is running in Development.
+      responses:
+        '200':
+          description: Generated OpenAPI document.
+          content:
+            application/json:
+              schema:
+                type: object
+        '404':
+          description: Not exposed in the current environment.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetails'
+components:
+  responses:
+    Problem:
+      description: An unexpected or otherwise unhandled HTTP error.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/ProblemDetails'
+  schemas:
+    HealthStatus:
+      type: object
+      additionalProperties: false
+      required:
+        - status
+      properties:
+        status:
+          type: string
+          enum:
+            - Healthy
+            - Unhealthy
+    SystemInfo:
+      type: object
+      additionalProperties: false
+      required:
+        - application
+        - version
+        - status
+      properties:
+        application:
+          type: string
+          const: PACE
+        version:
+          type: string
+          const: 1.0.0
+        status:
+          type: string
+          const: Running
+    ProblemDetails:
+      type: object
+      description: RFC 9457 error response. Internal exception details and secrets are never exposed.
+      properties:
+        type:
+          type: string
+          format: uri-reference
+        title:
+          type: string
+        status:
+          type: integer
+        detail:
+          type: string
+        instance:
+          type: string
+          format: uri-reference
+        traceId:
+          type: string
+      additionalProperties: true

@@ -1,0 +1,562 @@
+---
+openapi: 3.0.3
+info:
+  title: PACE SPEC-003 Athlete Profile Management
+  version: 1.0.0
+  description: Implementation contract delta. Existing SPEC-001/SPEC-002 routes/authentication
+    codes remain unchanged. All error bodies are centralized Problem Details. Native
+    client obtains provider user access tokens externally.
+servers:
+- url: http://localhost:8080
+security:
+- bearerAuth: []
+paths:
+  "/api/v1/athletes":
+    post:
+      operationId: CreateAthlete
+      summary: Create the current active identity's athlete profile
+      description: Requires trusted user authentication and a registered active local
+        identity. No new OAuth scopes/provider configuration. Repeated create is409,
+        not upsert.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              "$ref": "#/components/schemas/CreateAthleteRequest"
+      responses:
+        '400':
+          "$ref": "#/components/responses/InvalidRequest"
+        '401':
+          "$ref": "#/components/responses/Unauthorized"
+        '403':
+          "$ref": "#/components/responses/Forbidden"
+        '409':
+          "$ref": "#/components/responses/Conflict"
+        '429':
+          "$ref": "#/components/responses/RateLimited"
+        '500':
+          "$ref": "#/components/responses/InternalError"
+        '503':
+          "$ref": "#/components/responses/Unavailable"
+        '413':
+          "$ref": "#/components/responses/PayloadTooLarge"
+        '415':
+          "$ref": "#/components/responses/UnsupportedMediaType"
+        '422':
+          "$ref": "#/components/responses/Validation"
+        '201':
+          description: Created profile
+          headers:
+            Cache-Control:
+              schema:
+                type: string
+              description: no-store
+            ETag:
+              required: true
+              schema:
+                type: string
+              description: Strong opaque canonical token, e.g. "athlete-0123456789abcdef0123456789abcdef".
+            Location:
+              required: true
+              schema:
+                type: string
+                example: "/api/v1/athletes/me"
+              description: Current owner profile resource.
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/AthleteResponse"
+        default:
+          "$ref": "#/components/responses/OtherError"
+  "/api/v1/athletes/me":
+    get:
+      operationId: GetCurrentAthlete
+      summary: Read only the current owner's private profile
+      description: No implicit identity/profile creation. Returns an ETag; this feature
+        does not add conditional-GET/304 behavior.
+      responses:
+        '401':
+          "$ref": "#/components/responses/Unauthorized"
+        '403':
+          "$ref": "#/components/responses/Forbidden"
+        '404':
+          "$ref": "#/components/responses/NotFound"
+        '409':
+          "$ref": "#/components/responses/Conflict"
+        '429':
+          "$ref": "#/components/responses/RateLimited"
+        '500':
+          "$ref": "#/components/responses/InternalError"
+        '503':
+          "$ref": "#/components/responses/Unavailable"
+        '200':
+          description: Current private profile; no-op returns same ETag/time.
+          headers:
+            Cache-Control:
+              schema:
+                type: string
+              description: no-store
+            ETag:
+              required: true
+              schema:
+                type: string
+              description: Strong opaque canonical token, e.g. "athlete-0123456789abcdef0123456789abcdef".
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/AthleteResponse"
+        default:
+          "$ref": "#/components/responses/OtherError"
+    patch:
+      operationId: UpdateAthlete
+      summary: Atomically update supplied fields on the current profile
+      description: Omitted properties remain unchanged. null clears only measurements.
+        Current exact strong If-Match required; list/wildcard selectors are unsupported400,
+        valid weak/nonmatching selectors412. Unknown/duplicate fields400; empty object422.
+        No-op retains revision/time.
+      parameters:
+      - name: If-Match
+        in: header
+        required: true
+        schema:
+          type: string
+        description: One strong ETag previously returned by server; absence428, empty/malformed/list/wildcard400,
+          weak/nonmatching412.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              "$ref": "#/components/schemas/UpdateAthleteRequest"
+      responses:
+        '400':
+          "$ref": "#/components/responses/InvalidRequest"
+        '401':
+          "$ref": "#/components/responses/Unauthorized"
+        '403':
+          "$ref": "#/components/responses/Forbidden"
+        '409':
+          "$ref": "#/components/responses/Conflict"
+        '429':
+          "$ref": "#/components/responses/RateLimited"
+        '500':
+          "$ref": "#/components/responses/InternalError"
+        '503':
+          "$ref": "#/components/responses/Unavailable"
+        '404':
+          "$ref": "#/components/responses/NotFound"
+        '412':
+          "$ref": "#/components/responses/PreconditionFailed"
+        '413':
+          "$ref": "#/components/responses/PayloadTooLarge"
+        '415':
+          "$ref": "#/components/responses/UnsupportedMediaType"
+        '422':
+          "$ref": "#/components/responses/Validation"
+        '428':
+          "$ref": "#/components/responses/PreconditionRequired"
+        '200':
+          description: Current private profile; no-op returns same ETag/time.
+          headers:
+            Cache-Control:
+              schema:
+                type: string
+              description: no-store
+            ETag:
+              required: true
+              schema:
+                type: string
+              description: Strong opaque canonical token, e.g. "athlete-0123456789abcdef0123456789abcdef".
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/AthleteResponse"
+        default:
+          "$ref": "#/components/responses/OtherError"
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+      description: Existing SPEC-002 trusted user access-token validation; active
+        local owner resolution remains mandatory.
+  schemas:
+    AthleteResponse:
+      type: object
+      additionalProperties: false
+      required:
+      - id
+      - username
+      - displayName
+      - heightCm
+      - weightKg
+      - preferredDistanceUnit
+      - createdAtUtc
+      - updatedAtUtc
+      properties:
+        id:
+          type: string
+          format: uuid
+        username:
+          type: string
+          minLength: 3
+          maxLength: 24
+          pattern: "^[a-z][a-z0-9_.]{2,23}$"
+        displayName:
+          type: string
+          minLength: 2
+          maxLength: 60
+        heightCm:
+          type: number
+          nullable: true
+          minimum: 80
+          maximum: 250
+          multipleOf: 0.01
+        weightKg:
+          type: number
+          nullable: true
+          minimum: 20
+          maximum: 350
+          multipleOf: 0.01
+        preferredDistanceUnit:
+          type: string
+          enum:
+          - Kilometers
+          - Miles
+        createdAtUtc:
+          type: string
+          format: date-time
+        updatedAtUtc:
+          type: string
+          format: date-time
+    CreateAthleteRequest:
+      type: object
+      additionalProperties: false
+      required:
+      - username
+      - displayName
+      properties:
+        username:
+          type: string
+          minLength: 3
+          maxLength: 24
+          pattern: "^[A-Za-z][A-Za-z0-9_.]{2,23}$"
+          description: ASCII uppercase normalizes to lowercase; never trim whitespace;
+            reserved names are rejected semantically.
+        displayName:
+          type: string
+          description: Trim outer Unicode whitespace; 2–60 Unicode scalars; preserve
+            internal spacing, reject controls.
+        heightCm:
+          type: number
+          nullable: true
+          minimum: 80
+          maximum: 250
+          multipleOf: 0.01
+          description: Optional. Maximum encoded decimal scale 2; excessive scale,
+            including trailing zeros such as 82.500, is rejected without rounding.
+            multipleOf alone cannot express this representation rule.
+        weightKg:
+          type: number
+          nullable: true
+          minimum: 20
+          maximum: 350
+          multipleOf: 0.01
+          description: Optional. Maximum encoded decimal scale 2; excessive scale,
+            including trailing zeros such as 82.500, is rejected without rounding.
+            multipleOf alone cannot express this representation rule.
+        preferredDistanceUnit:
+          type: string
+          enum:
+          - Kilometers
+          - Miles
+          description: Omitted on create defaults to Kilometers; explicit null and
+            unknown strings are semantic validation failures.
+    UpdateAthleteRequest:
+      type: object
+      additionalProperties: false
+      minProperties: 1
+      properties:
+        username:
+          type: string
+          minLength: 3
+          maxLength: 24
+          pattern: "^[A-Za-z][A-Za-z0-9_.]{2,23}$"
+          description: ASCII uppercase normalizes to lowercase; never trim whitespace;
+            reserved names are rejected semantically.
+        displayName:
+          type: string
+          description: Trim outer Unicode whitespace; 2–60 Unicode scalars; preserve
+            internal spacing, reject controls.
+        heightCm:
+          type: number
+          nullable: true
+          minimum: 80
+          maximum: 250
+          multipleOf: 0.01
+          description: Optional. Maximum encoded decimal scale 2; excessive scale,
+            including trailing zeros such as 82.500, is rejected without rounding.
+            multipleOf alone cannot express this representation rule.
+        weightKg:
+          type: number
+          nullable: true
+          minimum: 20
+          maximum: 350
+          multipleOf: 0.01
+          description: Optional. Maximum encoded decimal scale 2; excessive scale,
+            including trailing zeros such as 82.500, is rejected without rounding.
+            multipleOf alone cannot express this representation rule.
+        preferredDistanceUnit:
+          type: string
+          enum:
+          - Kilometers
+          - Miles
+          description: Omitted on create defaults to Kilometers; explicit null and
+            unknown strings are semantic validation failures.
+      description: No required properties; presence is tracked separately from null.
+        Field/revision rules in behavior.md are normative.
+    Problem:
+      type: object
+      additionalProperties: true
+      required:
+      - type
+      - title
+      - status
+      - detail
+      - instance
+      - traceId
+      - errorCode
+      properties:
+        type:
+          type: string
+          format: uri
+          example: urn:pace:problem:athlete_not_found
+        title:
+          type: string
+        status:
+          type: integer
+          minimum: 400
+          maximum: 599
+        detail:
+          type: string
+        instance:
+          type: string
+          description: Request path without query; no internal persistence details.
+        traceId:
+          type: string
+          minLength: 1
+        errorCode:
+          type: string
+          pattern: "^[a-z][a-z0-9_]*$"
+    ValidationProblem:
+      allOf:
+      - "$ref": "#/components/schemas/Problem"
+      - type: object
+        required:
+        - errors
+        - validationErrors
+        properties:
+          errors:
+            type: object
+            additionalProperties:
+              type: array
+              minItems: 1
+              items:
+                type: string
+          validationErrors:
+            type: array
+            minItems: 1
+            items:
+              type: object
+              required:
+              - field
+              - code
+              - message
+              properties:
+                field:
+                  type: string
+                code:
+                  type: string
+                message:
+                  type: string
+  responses:
+    InvalidRequest:
+      description: 'invalid_request: malformed body/types, duplicate/unknown property,
+        missing body or unsupported/malformed revision selector.'
+      headers:
+        Cache-Control:
+          schema:
+            type: string
+          description: no-store
+      content:
+        application/problem+json:
+          schema:
+            "$ref": "#/components/schemas/Problem"
+    Unauthorized:
+      description: 'authentication_required: existing Bearer challenge, no login redirect.'
+      headers:
+        Cache-Control:
+          schema:
+            type: string
+          description: no-store
+        WWW-Authenticate:
+          schema:
+            type: string
+          required: true
+          description: Preserved framework Bearer challenge; optional for applicable
+            permission-related 403.
+      content:
+        application/problem+json:
+          schema:
+            "$ref": "#/components/schemas/Problem"
+    Forbidden:
+      description: identity_disabled or access_denied; no private data.
+      headers:
+        Cache-Control:
+          schema:
+            type: string
+          description: no-store
+        WWW-Authenticate:
+          schema:
+            type: string
+          required: false
+          description: Preserved framework Bearer challenge; optional for applicable
+            permission-related 403.
+      content:
+        application/problem+json:
+          schema:
+            "$ref": "#/components/schemas/Problem"
+    NotFound:
+      description: 'athlete_not_found: no profile for current active owner.'
+      headers:
+        Cache-Control:
+          schema:
+            type: string
+          description: no-store
+      content:
+        application/problem+json:
+          schema:
+            "$ref": "#/components/schemas/Problem"
+    Conflict:
+      description: athlete_already_exists, username_already_taken, or existing identity_registration_required.
+      headers:
+        Cache-Control:
+          schema:
+            type: string
+          description: no-store
+      content:
+        application/problem+json:
+          schema:
+            "$ref": "#/components/schemas/Problem"
+    PreconditionFailed:
+      description: 'athlete_concurrency_conflict: weak/nonmatching revision or lost
+        concurrent update.'
+      headers:
+        Cache-Control:
+          schema:
+            type: string
+          description: no-store
+      content:
+        application/problem+json:
+          schema:
+            "$ref": "#/components/schemas/Problem"
+    PayloadTooLarge:
+      description: payload_too_large for applicable managed-pipeline rejections.
+      headers:
+        Cache-Control:
+          schema:
+            type: string
+          description: no-store
+      content:
+        application/problem+json:
+          schema:
+            "$ref": "#/components/schemas/Problem"
+    UnsupportedMediaType:
+      description: 'unsupported_media_type: use application/json.'
+      headers:
+        Cache-Control:
+          schema:
+            type: string
+          description: no-store
+      content:
+        application/problem+json:
+          schema:
+            "$ref": "#/components/schemas/Problem"
+    Validation:
+      description: 'validation_error: semantic athlete input rejection, with field-level
+        errors.'
+      headers:
+        Cache-Control:
+          schema:
+            type: string
+          description: no-store
+      content:
+        application/problem+json:
+          schema:
+            "$ref": "#/components/schemas/ValidationProblem"
+    PreconditionRequired:
+      description: 'precondition_required: If-Match header is absent.'
+      headers:
+        Cache-Control:
+          schema:
+            type: string
+          description: no-store
+      content:
+        application/problem+json:
+          schema:
+            "$ref": "#/components/schemas/Problem"
+    RateLimited:
+      description: rate_limit_exceeded; Retry-After when lease metadata supplies it.
+      headers:
+        Cache-Control:
+          schema:
+            type: string
+          description: no-store
+        Retry-After:
+          schema:
+            type: string
+          description: Positive rounded delta seconds only when known from the limiter.
+      content:
+        application/problem+json:
+          schema:
+            "$ref": "#/components/schemas/Problem"
+    InternalError:
+      description: internal_error; safe details only.
+      headers:
+        Cache-Control:
+          schema:
+            type: string
+          description: no-store
+      content:
+        application/problem+json:
+          schema:
+            "$ref": "#/components/schemas/Problem"
+    Unavailable:
+      description: service_unavailable; recognized temporary persistence outage.
+      headers:
+        Cache-Control:
+          schema:
+            type: string
+          description: no-store
+      content:
+        application/problem+json:
+          schema:
+            "$ref": "#/components/schemas/Problem"
+    OtherError:
+      description: Other applicable framework/routing error; preserve existing SPEC-002
+        codes, status and headers, including method_not_allowed 405.
+      headers:
+        Cache-Control:
+          schema:
+            type: string
+          description: no-store
+        Allow:
+          schema:
+            type: string
+          description: Preserved routing header when status is405.
+      content:
+        application/problem+json:
+          schema:
+            "$ref": "#/components/schemas/Problem"

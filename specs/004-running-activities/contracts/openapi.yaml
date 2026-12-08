@@ -1,0 +1,1238 @@
+{
+  "openapi": "3.0.3",
+  "info": {
+    "title": "PACE SPEC-004 Running Activities Management",
+    "version": "1.1.0",
+    "description": "Target policy revision 2026-12-03; existing SPEC-001/002/003 and seven wire contracts preserved. At most one InProgress or Paused run per athlete. Processing, Completed and Discarded do not block a new start. Multiple pending Processing runs may coexist with one active run. No completion worker/job/GPS endpoints. Existing shared Problem Details, scoped historical replay and frozen timing remain unchanged. Revised implementation verification is recorded in quickstart.md."
+  },
+  "security": [
+    {
+      "Bearer": []
+    }
+  ],
+  "paths": {
+    "/api/v1/activities": {
+      "post": {
+        "operationId": "StartActivity",
+        "summary": "Start the current athlete's run",
+        "security": [
+          {
+            "Bearer": []
+          }
+        ],
+        "responses": {
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error409"
+          },
+          "413": {
+            "$ref": "#/components/responses/Error413"
+          },
+          "415": {
+            "$ref": "#/components/responses/Error415"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error422"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error429"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error500"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error503"
+          },
+          "201": {
+            "description": "Accepted private snapshot. Exact replay preserves original body; never implies current state.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ActivityResponse"
+                }
+              }
+            },
+            "headers": {
+              "Cache-Control": {
+                "description": "no-store",
+                "required": true,
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "Idempotency-Replayed": {
+                "description": "false for new acceptance; true for immutable original-outcome replay.",
+                "required": true,
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "Location": {
+                "description": "/api/v1/activities/{id}; owner-authorized details and reconciliation.",
+                "required": true,
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "Safely replayed start; original snapshot, no second insert.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ActivityResponse"
+                }
+              }
+            },
+            "headers": {
+              "Cache-Control": {
+                "description": "no-store",
+                "required": true,
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "Idempotency-Replayed": {
+                "description": "false for new acceptance; true for immutable original-outcome replay.",
+                "required": true,
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "Location": {
+                "description": "/api/v1/activities/{id}; owner-authorized details and reconciliation.",
+                "required": true,
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/OtherError"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/StartActivityRequest"
+              }
+            }
+          }
+        },
+        "description": "Strict JSON fields; operationId in body is the retry identity. No extra Idempotency-Key/If-Match required. Current eligibility and identifier-route ownership precede receipt recovery. See behavior.md for validation/order/replay semantics. Only InProgress/Paused block a different start; Processing history does not. Exact accepted start replay precedes active-slot checks."
+      },
+      "get": {
+        "operationId": "GetActivityHistory",
+        "summary": "Read private owner-filtered keyset history",
+        "security": [
+          {
+            "Bearer": []
+          }
+        ],
+        "responses": {
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error409"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error422"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error429"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error500"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error503"
+          },
+          "200": {
+            "description": "Private current observation or bounded history.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ActivityHistoryResponse"
+                }
+              }
+            },
+            "headers": {
+              "Cache-Control": {
+                "description": "no-store",
+                "required": true,
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/OtherError"
+          }
+        },
+        "parameters": [
+          {
+            "name": "limit",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100,
+              "default": 20
+            }
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "maxLength": 4096
+            },
+            "description": "Opaque owner/filter-bound token. Page size may change. Tamper/foreign/filter mismatch422; oversized raw token400."
+          },
+          {
+            "name": "status",
+            "in": "query",
+            "schema": {
+              "$ref": "#/components/schemas/ActivityStatus"
+            },
+            "description": "Exact single state; omitted includes all states, including Discarded."
+          },
+          {
+            "name": "startedFrom",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "date-time",
+              "description": "Explicit Z or offset, normalized UTC; microsecond-representable instant only. At most7 fractional digits; seventh must be zero. Invalid/no-offset/finer-precision string422; wrong JSON type400. No silent rounding."
+            },
+            "description": "Inclusive UTC start bound."
+          },
+          {
+            "name": "startedTo",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "date-time",
+              "description": "Explicit Z or offset, normalized UTC; microsecond-representable instant only. At most7 fractional digits; seventh must be zero. Invalid/no-offset/finer-precision string422; wrong JSON type400. No silent rounding."
+            },
+            "description": "Exclusive UTC start bound; from>=to422."
+          }
+        ],
+        "description": "Order startedAtUtc DESC then PostgreSQL UUID DESC. Stable data traverses once without omissions; no snapshot guarantee under changing data. Unknown/duplicate query parameters400. Invalid semantic filters/limits422. No write side effects."
+      }
+    },
+    "/api/v1/activities/{id}/pause": {
+      "post": {
+        "operationId": "PauseActivity",
+        "summary": "Pause an InProgress activity",
+        "security": [
+          {
+            "Bearer": []
+          }
+        ],
+        "responses": {
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error409"
+          },
+          "413": {
+            "$ref": "#/components/responses/Error413"
+          },
+          "415": {
+            "$ref": "#/components/responses/Error415"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error422"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error429"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error500"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error503"
+          },
+          "200": {
+            "description": "Accepted private snapshot. Exact replay preserves original body; never implies current state.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ActivityResponse"
+                }
+              }
+            },
+            "headers": {
+              "Cache-Control": {
+                "description": "no-store",
+                "required": true,
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "Idempotency-Replayed": {
+                "description": "false for new acceptance; true for immutable original-outcome replay.",
+                "required": true,
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/OtherError"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LifecycleOperationRequest"
+              }
+            }
+          }
+        },
+        "description": "Strict JSON fields; operationId in body is the retry identity. No extra Idempotency-Key/If-Match required. Current eligibility and identifier-route ownership precede receipt recovery. See behavior.md for validation/order/replay semantics.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "description": "Activity UUID; absent and inaccessible activity both404."
+          }
+        ]
+      }
+    },
+    "/api/v1/activities/{id}/resume": {
+      "post": {
+        "operationId": "ResumeActivity",
+        "summary": "Resume a Paused activity",
+        "security": [
+          {
+            "Bearer": []
+          }
+        ],
+        "responses": {
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error409"
+          },
+          "413": {
+            "$ref": "#/components/responses/Error413"
+          },
+          "415": {
+            "$ref": "#/components/responses/Error415"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error422"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error429"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error500"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error503"
+          },
+          "200": {
+            "description": "Accepted private snapshot. Exact replay preserves original body; never implies current state.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ActivityResponse"
+                }
+              }
+            },
+            "headers": {
+              "Cache-Control": {
+                "description": "no-store",
+                "required": true,
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "Idempotency-Replayed": {
+                "description": "false for new acceptance; true for immutable original-outcome replay.",
+                "required": true,
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/OtherError"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LifecycleOperationRequest"
+              }
+            }
+          }
+        },
+        "description": "Strict JSON fields; operationId in body is the retry identity. No extra Idempotency-Key/If-Match required. Current eligibility and identifier-route ownership precede receipt recovery. See behavior.md for validation/order/replay semantics.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "description": "Activity UUID; absent and inaccessible activity both404."
+          }
+        ]
+      }
+    },
+    "/api/v1/activities/{id}/finish": {
+      "post": {
+        "operationId": "FinishActivity",
+        "summary": "Accept finalization into Processing; no job/completion claim",
+        "security": [
+          {
+            "Bearer": []
+          }
+        ],
+        "responses": {
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error409"
+          },
+          "413": {
+            "$ref": "#/components/responses/Error413"
+          },
+          "415": {
+            "$ref": "#/components/responses/Error415"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error422"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error429"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error500"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error503"
+          },
+          "202": {
+            "description": "Accepted private snapshot. Exact replay preserves original body; never implies current state.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ActivityResponse"
+                }
+              }
+            },
+            "headers": {
+              "Cache-Control": {
+                "description": "no-store",
+                "required": true,
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "Idempotency-Replayed": {
+                "description": "false for new acceptance; true for immutable original-outcome replay.",
+                "required": true,
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "Location": {
+                "description": "/api/v1/activities/{id}; owner-authorized details and reconciliation.",
+                "required": true,
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/OtherError"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LifecycleOperationRequest"
+              }
+            }
+          }
+        },
+        "description": "Strict JSON fields; operationId in body is the retry identity. No extra Idempotency-Key/If-Match required. Current eligibility and identifier-route ownership precede receipt recovery. See behavior.md for validation/order/replay semantics. Finish freezes this run in Processing and releases its active slot; no job/completion is fabricated. Old accepted Finish replay202 remains valid while a newer run is active.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "description": "Activity UUID; absent and inaccessible activity both404."
+          }
+        ]
+      }
+    },
+    "/api/v1/activities/{id}/discard": {
+      "post": {
+        "operationId": "DiscardActivity",
+        "summary": "Logically discard InProgress or Paused activity",
+        "security": [
+          {
+            "Bearer": []
+          }
+        ],
+        "responses": {
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error409"
+          },
+          "413": {
+            "$ref": "#/components/responses/Error413"
+          },
+          "415": {
+            "$ref": "#/components/responses/Error415"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error422"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error429"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error500"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error503"
+          },
+          "200": {
+            "description": "Accepted private snapshot. Exact replay preserves original body; never implies current state.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ActivityResponse"
+                }
+              }
+            },
+            "headers": {
+              "Cache-Control": {
+                "description": "no-store",
+                "required": true,
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "Idempotency-Replayed": {
+                "description": "false for new acceptance; true for immutable original-outcome replay.",
+                "required": true,
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/OtherError"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LifecycleOperationRequest"
+              }
+            }
+          }
+        },
+        "description": "Strict JSON fields; operationId in body is the retry identity. No extra Idempotency-Key/If-Match required. Current eligibility and identifier-route ownership precede receipt recovery. See behavior.md for validation/order/replay semantics.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "description": "Activity UUID; absent and inaccessible activity both404."
+          }
+        ]
+      }
+    },
+    "/api/v1/activities/{id}": {
+      "get": {
+        "operationId": "GetActivity",
+        "summary": "Read only an owned private activity",
+        "security": [
+          {
+            "Bearer": []
+          }
+        ],
+        "responses": {
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error409"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error429"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error500"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error503"
+          },
+          "200": {
+            "description": "Private current observation or bounded history.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ActivityResponse"
+                }
+              }
+            },
+            "headers": {
+              "Cache-Control": {
+                "description": "no-store",
+                "required": true,
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/OtherError"
+          }
+        },
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "description": "Activity UUID; absent and inaccessible activity both404."
+          }
+        ]
+      }
+    }
+  },
+  "components": {
+    "securitySchemes": {
+      "Bearer": {
+        "type": "http",
+        "scheme": "bearer",
+        "bearerFormat": "JWT",
+        "description": "Existing trusted external user access token; active registered local identity and Athlete profile required. No new provider scopes."
+      }
+    },
+    "schemas": {
+      "ActivityStatus": {
+        "type": "string",
+        "enum": [
+          "InProgress",
+          "Paused",
+          "Processing",
+          "Completed",
+          "Discarded"
+        ]
+      },
+      "StartActivityRequest": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "activityId",
+          "startedAtUtc",
+          "operationId",
+          "sequenceNumber"
+        ],
+        "properties": {
+          "activityId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Nonempty UUID; malformed representation400; missing/null/empty semantic value422."
+          },
+          "startedAtUtc": {
+            "type": "string",
+            "format": "date-time",
+            "description": "Explicit Z or offset, normalized UTC; microsecond-representable instant only. At most7 fractional digits; seventh must be zero. Invalid/no-offset/finer-precision string422; wrong JSON type400. No silent rounding."
+          },
+          "operationId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Nonempty UUID; malformed representation400; missing/null/empty semantic value422."
+          },
+          "sequenceNumber": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 1,
+            "description": "Initial start1; each new accepted operation exactly lastSequenceNumber+1. Missing/nonpositive422; gap/stale409; numeric overflow/type400.",
+            "enum": [
+              1
+            ]
+          }
+        }
+      },
+      "LifecycleOperationRequest": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "operationId",
+          "sequenceNumber",
+          "occurredAtUtc"
+        ],
+        "properties": {
+          "operationId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Nonempty UUID; malformed representation400; missing/null/empty semantic value422."
+          },
+          "sequenceNumber": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 1,
+            "description": "Initial start1; each new accepted operation exactly lastSequenceNumber+1. Missing/nonpositive422; gap/stale409; numeric overflow/type400."
+          },
+          "occurredAtUtc": {
+            "type": "string",
+            "format": "date-time",
+            "description": "Explicit Z or offset, normalized UTC; microsecond-representable instant only. At most7 fractional digits; seventh must be zero. Invalid/no-offset/finer-precision string422; wrong JSON type400. No silent rounding."
+          }
+        }
+      },
+      "ActivityResponse": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "status",
+          "startedAtUtc",
+          "finishedAtUtc",
+          "elapsedTimeSeconds",
+          "movingTimeSeconds",
+          "totalPausedSeconds",
+          "createdAtUtc",
+          "updatedAtUtc",
+          "lastSequenceNumber",
+          "calculatedAtUtc",
+          "processingPending"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "status": {
+            "$ref": "#/components/schemas/ActivityStatus"
+          },
+          "startedAtUtc": {
+            "type": "string",
+            "format": "date-time",
+            "description": "Explicit Z or offset, normalized UTC; microsecond-representable instant only. At most7 fractional digits; seventh must be zero. Invalid/no-offset/finer-precision string422; wrong JSON type400. No silent rounding."
+          },
+          "finishedAtUtc": {
+            "type": "string",
+            "format": "date-time",
+            "description": "Explicit Z or offset, normalized UTC; microsecond-representable instant only. At most7 fractional digits; seventh must be zero. Invalid/no-offset/finer-precision string422; wrong JSON type400. No silent rounding.",
+            "nullable": true
+          },
+          "elapsedTimeSeconds": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
+          },
+          "movingTimeSeconds": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
+          },
+          "totalPausedSeconds": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
+          },
+          "createdAtUtc": {
+            "type": "string",
+            "format": "date-time",
+            "description": "First accepted server reception UTC."
+          },
+          "updatedAtUtc": {
+            "type": "string",
+            "format": "date-time",
+            "description": "Latest new accepted server reception UTC; reads/replays do not change it."
+          },
+          "lastSequenceNumber": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 1
+          },
+          "calculatedAtUtc": {
+            "type": "string",
+            "format": "date-time",
+            "description": "Declared duration observation: accepted occurrence for mutation/replay, live observation for ongoing reads, terminal occurrence for frozen states."
+          },
+          "processingPending": {
+            "type": "boolean",
+            "description": "True exactly for Processing, not evidence of scheduled worker/job."
+          }
+        }
+      },
+      "ActivityHistoryResponse": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "items",
+          "nextCursor",
+          "hasMore"
+        ],
+        "properties": {
+          "items": {
+            "type": "array",
+            "maxItems": 100,
+            "items": {
+              "$ref": "#/components/schemas/ActivityResponse"
+            }
+          },
+          "nextCursor": {
+            "type": "string",
+            "nullable": true,
+            "maxLength": 4096,
+            "description": "Opaque protected owner/filter-bound continuation. Null when no more rows."
+          },
+          "hasMore": {
+            "type": "boolean"
+          }
+        }
+      },
+      "ProblemDetails": {
+        "type": "object",
+        "required": [
+          "type",
+          "title",
+          "status",
+          "detail",
+          "instance",
+          "traceId",
+          "errorCode"
+        ],
+        "properties": {
+          "type": {
+            "type": "string",
+            "format": "uri",
+            "description": "urn:pace:problem:<errorCode>"
+          },
+          "title": {
+            "type": "string"
+          },
+          "status": {
+            "type": "integer"
+          },
+          "detail": {
+            "type": "string"
+          },
+          "instance": {
+            "type": "string",
+            "description": "Request path without query/private values."
+          },
+          "errorCode": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9_]*$"
+          },
+          "traceId": {
+            "type": "string"
+          },
+          "errors": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            }
+          },
+          "validationErrors": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "field",
+                "code",
+                "message"
+              ],
+              "properties": {
+                "field": {
+                  "type": "string"
+                },
+                "code": {
+                  "type": "string"
+                },
+                "message": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "responses": {
+      "Error400": {
+        "description": "Malformed request or unsupported request syntax. errorCode: invalid_request",
+        "headers": {
+          "Cache-Control": {
+            "description": "no-store",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        },
+        "content": {
+          "application/problem+json": {
+            "schema": {
+              "$ref": "#/components/schemas/ProblemDetails"
+            }
+          }
+        }
+      },
+      "Error401": {
+        "description": "Missing or invalid trusted user access token. errorCode: authentication_required",
+        "headers": {
+          "Cache-Control": {
+            "description": "no-store",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          "WWW-Authenticate": {
+            "description": "Bearer challenge required on401; conditional insufficient-scope semantics on403.",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        },
+        "content": {
+          "application/problem+json": {
+            "schema": {
+              "$ref": "#/components/schemas/ProblemDetails"
+            }
+          }
+        }
+      },
+      "Error403": {
+        "description": "Inactive local identity or denied permission. errorCode: identity_disabled, access_denied",
+        "headers": {
+          "Cache-Control": {
+            "description": "no-store",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          "WWW-Authenticate": {
+            "description": "Bearer challenge required on401; conditional insufficient-scope semantics on403.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        },
+        "content": {
+          "application/problem+json": {
+            "schema": {
+              "$ref": "#/components/schemas/ProblemDetails"
+            }
+          }
+        }
+      },
+      "Error404": {
+        "description": "Missing profile or absent/inaccessible activity; never disclose another owner. errorCode: athlete_not_found, activity_not_found",
+        "headers": {
+          "Cache-Control": {
+            "description": "no-store",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        },
+        "content": {
+          "application/problem+json": {
+            "schema": {
+              "$ref": "#/components/schemas/ProblemDetails"
+            }
+          }
+        }
+      },
+      "Error409": {
+        "description": "Known eligibility/lifecycle/retry/sequence/concurrent conflict. See behavior.md for precedence. errorCode: identity_registration_required, active_activity_exists, activity_identifier_conflict, invalid_activity_state, activity_already_finished, idempotency_conflict, activity_sequence_gap, activity_sequence_conflict, activity_concurrency_conflict",
+        "headers": {
+          "Cache-Control": {
+            "description": "no-store",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        },
+        "content": {
+          "application/problem+json": {
+            "schema": {
+              "$ref": "#/components/schemas/ProblemDetails"
+            }
+          }
+        }
+      },
+      "Error413": {
+        "description": "Managed request-body limit exceeded. errorCode: payload_too_large",
+        "headers": {
+          "Cache-Control": {
+            "description": "no-store",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        },
+        "content": {
+          "application/problem+json": {
+            "schema": {
+              "$ref": "#/components/schemas/ProblemDetails"
+            }
+          }
+        }
+      },
+      "Error415": {
+        "description": "Use application/json for writes; media checked before deserialization. errorCode: unsupported_media_type",
+        "headers": {
+          "Cache-Control": {
+            "description": "no-store",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        },
+        "content": {
+          "application/problem+json": {
+            "schema": {
+              "$ref": "#/components/schemas/ProblemDetails"
+            }
+          }
+        }
+      },
+      "Error422": {
+        "description": "Semantic validation failure with safe errors/validationErrors; invalid protected cursor also422. errorCode: validation_error",
+        "headers": {
+          "Cache-Control": {
+            "description": "no-store",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        },
+        "content": {
+          "application/problem+json": {
+            "schema": {
+              "$ref": "#/components/schemas/ProblemDetails"
+            }
+          }
+        }
+      },
+      "Error429": {
+        "description": "Retry the same operation after limiter guidance. errorCode: rate_limit_exceeded",
+        "headers": {
+          "Cache-Control": {
+            "description": "no-store",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          "Retry-After": {
+            "description": "Delta seconds supplied from rejected limiter lease when available.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        },
+        "content": {
+          "application/problem+json": {
+            "schema": {
+              "$ref": "#/components/schemas/ProblemDetails"
+            }
+          }
+        }
+      },
+      "Error500": {
+        "description": "Unexpected/unclassified fault; no exception/SQL details. errorCode: internal_error",
+        "headers": {
+          "Cache-Control": {
+            "description": "no-store",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        },
+        "content": {
+          "application/problem+json": {
+            "schema": {
+              "$ref": "#/components/schemas/ProblemDetails"
+            }
+          }
+        }
+      },
+      "Error503": {
+        "description": "Known temporary dependency failure or uncertain commit acknowledgment; retry same operation identity. errorCode: service_unavailable",
+        "headers": {
+          "Cache-Control": {
+            "description": "no-store",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        },
+        "content": {
+          "application/problem+json": {
+            "schema": {
+              "$ref": "#/components/schemas/ProblemDetails"
+            }
+          }
+        }
+      },
+      "OtherError": {
+        "description": "Applicable ordinary status response uses the existing central writer, preserving relevant headers such as Allow on405.",
+        "headers": {
+          "Cache-Control": {
+            "description": "no-store",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          "Allow": {
+            "description": "Routing supplied allowed methods on405.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        },
+        "content": {
+          "application/problem+json": {
+            "schema": {
+              "$ref": "#/components/schemas/ProblemDetails"
+            }
+          }
+        }
+      }
+    }
+  }
+}

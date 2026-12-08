@@ -1,0 +1,62 @@
+services:
+  db:
+    image: postgis/postgis:18-3.6
+    platform: linux/amd64
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${PACE_DB_NAME:-pace}
+      POSTGRES_USER: ${PACE_DB_USER:-pace}
+      POSTGRES_PASSWORD: ${PACE_DB_PASSWORD:?Set PACE_DB_PASSWORD in .env}
+    ports:
+      - 127.0.0.1:${PACE_DB_PORT:-5432}:5432
+    volumes:
+      - pace-postgres:/var/lib/postgresql
+    healthcheck:
+      test: [CMD-SHELL, 'pg_isready -U "$${POSTGRES_USER}" -d "$${POSTGRES_DB}"']
+      interval: 5s
+      timeout: 5s
+      retries: 10
+      start_period: 30s
+
+  api:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      ASPNETCORE_ENVIRONMENT: Development
+      ASPNETCORE_HTTP_PORTS: 8080
+      Authentication__Oidc__Authority: ${PACE_OIDC_AUTHORITY:-}
+      Authentication__Oidc__Audience: ${PACE_OIDC_AUDIENCE:-pace-api}
+      Authentication__Oidc__AllowedClientIds__0: ${PACE_OIDC_CLIENT_ID:-pace-flutter}
+      Authentication__Oidc__AllowedAlgorithms__0: RS256
+      Authentication__Oidc__AccessTokenProfile: KeycloakBearer
+      Authentication__Oidc__ClientIdClaim: azp
+      Authentication__Oidc__RequireHttpsMetadata: ${PACE_OIDC_REQUIRE_HTTPS:-true}
+      Authentication__Oidc__ClockSkewSeconds: ${PACE_OIDC_CLOCK_SKEW:-60}
+      Authentication__Oidc__RegisterScope: pace.identity.register
+      Authentication__Oidc__ReadScope: pace.identity.read
+      RateLimiting__RegistrationPermits: ${PACE_REGISTRATION_LIMIT:-60}
+      RateLimiting__ReadPermits: ${PACE_READ_LIMIT:-120}
+      RateLimiting__WindowSeconds: 60
+      RateLimiting__ActivityMutationPermits: ${PACE_ACTIVITY_MUTATION_LIMIT:-600}
+      RateLimiting__ActivityReadPermits: ${PACE_ACTIVITY_READ_LIMIT:-120}
+      Activities__Cursor__KeyRingPath: /home/app/.aspnet/DataProtection-Keys/pace-activities
+      ConnectionStrings__Pace: "Host=db;Port=5432;Database=${PACE_DB_NAME:-pace};Username=${PACE_DB_USER:-pace};Password=${PACE_DB_PASSWORD}"
+    volumes:
+      - pace-activity-keys:/home/app/.aspnet/DataProtection-Keys/pace-activities
+    ports:
+      - 127.0.0.1:8080:8080
+    healthcheck:
+      test: [CMD, curl, --fail, --silent, http://localhost:8080/health/live]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+
+volumes:
+  pace-postgres:
+  pace-activity-keys:

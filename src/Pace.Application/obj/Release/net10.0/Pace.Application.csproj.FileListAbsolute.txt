@@ -1,0 +1,15 @@
+/Users/licona/Documents/repos/ll-pace-api/src/Pace.Application/bin/Release/net10.0/Pace.Application.deps.json
+/Users/licona/Documents/repos/ll-pace-api/src/Pace.Application/bin/Release/net10.0/Pace.Application.dll
+/Users/licona/Documents/repos/ll-pace-api/src/Pace.Application/bin/Release/net10.0/Pace.Application.pdb
+/Users/licona/Documents/repos/ll-pace-api/src/Pace.Application/bin/Release/net10.0/Pace.Domain.dll
+/Users/licona/Documents/repos/ll-pace-api/src/Pace.Application/bin/Release/net10.0/Pace.Domain.pdb
+/Users/licona/Documents/repos/ll-pace-api/src/Pace.Application/obj/Release/net10.0/Pace.Application.csproj.AssemblyReference.cache
+/Users/licona/Documents/repos/ll-pace-api/src/Pace.Application/obj/Release/net10.0/Pace.Application.GeneratedMSBuildEditorConfig.editorconfig
+/Users/licona/Documents/repos/ll-pace-api/src/Pace.Application/obj/Release/net10.0/Pace.Application.AssemblyInfoInputs.cache
+/Users/licona/Documents/repos/ll-pace-api/src/Pace.Application/obj/Release/net10.0/Pace.Application.AssemblyInfo.cs
+/Users/licona/Documents/repos/ll-pace-api/src/Pace.Application/obj/Release/net10.0/Pace.Application.csproj.CoreCompileInputs.cache
+/Users/licona/Documents/repos/ll-pace-api/src/Pace.Application/obj/Release/net10.0/Pace.App.CC2FA7E7.Up2Date
+/Users/licona/Documents/repos/ll-pace-api/src/Pace.Application/obj/Release/net10.0/Pace.Application.dll
+/Users/licona/Documents/repos/ll-pace-api/src/Pace.Application/obj/Release/net10.0/refint/Pace.Application.dll
+/Users/licona/Documents/repos/ll-pace-api/src/Pace.Application/obj/Release/net10.0/Pace.Application.pdb
+/Users/licona/Documents/repos/ll-pace-api/src/Pace.Application/obj/Release/net10.0/ref/Pace.Application.dll

@@ -1,0 +1,1268 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "PACE SPEC-005 GPS Tracking and Offline Synchronization",
+    "version": "1.0.0",
+    "description": "Phase1 target design only, not runtime certification. Q1 identical overlap accepted without reinsertion; Q2 previously accepted out-of-final-period points retained/classified and included in complete manifests. Existing SPEC001–004, private OIDC/JWT trust, snake_case Problem Details and four-project solution preserved."
+  },
+  "paths": {
+    "/api/v1/activities/{activityId}/track-points/batches": {
+      "post": {
+        "operationId": "UploadTrackBatch",
+        "tags": [
+          "Tracking"
+        ],
+        "description": "Atomic owner-authorized1–100 batch. Receiving+InProgress/Paused/Processing admits new points. Exact accepted replay before new-state checks; Q1 identical overlaps recognized without reinsertion. acceptedPointCount includes all recognized entries, unique progress only new points. See behavior.md for full precedence/limits.",
+        "security": [
+          {
+            "Bearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "activityId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "description": "Nonempty UUID; canonical identity compares its value, not lexical case."
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Owner-authorized committed acknowledgement or snapshot.",
+            "headers": {
+              "Cache-Control": {
+                "required": true,
+                "description": "no-store",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "Idempotency-Replayed": {
+                "required": true,
+                "description": "false for new committed acceptance; true for original immutable accepted outcome.",
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "false",
+                    "true"
+                  ]
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TrackBatchAcknowledgement"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/UnexpectedStatus"
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "405": {
+            "$ref": "#/components/responses/MethodNotAllowed"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflict"
+          },
+          "413": {
+            "$ref": "#/components/responses/PayloadTooLarge"
+          },
+          "415": {
+            "$ref": "#/components/responses/UnsupportedMediaType"
+          },
+          "422": {
+            "$ref": "#/components/responses/ValidationError"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalError"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UploadTrackBatchRequest"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/activities/{activityId}/track/sync-status": {
+      "get": {
+        "operationId": "GetTrackSynchronizationStatus",
+        "tags": [
+          "Tracking"
+        ],
+        "description": "Read-only snapshot of count/highest and bounded missing intervals. Missing upload is logical Receiving0/0, not implicit completed empty route. classificationReference permits bounded page classification without scanning all points.",
+        "security": [
+          {
+            "Bearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "activityId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "description": "Nonempty UUID; canonical identity compares its value, not lexical case."
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Owner-authorized committed acknowledgement or snapshot.",
+            "headers": {
+              "Cache-Control": {
+                "required": true,
+                "description": "no-store",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TrackSyncStatus"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/UnexpectedStatus"
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "405": {
+            "$ref": "#/components/responses/MethodNotAllowed"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflict"
+          },
+          "422": {
+            "$ref": "#/components/responses/ValidationError"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalError"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          }
+        }
+      }
+    },
+    "/api/v1/activities/{activityId}/track/complete": {
+      "post": {
+        "operationId": "CompleteTrackUpload",
+        "tags": [
+          "Tracking"
+        ],
+        "description": "Only Processing may newly complete. Verify count=last=N, all1..N, no extras/gaps, or explicit0/0. Q2 retains classified old out-of-final-interval points in manifest proof. New writes cannot cross completion; exact original manifest replay stable. No Activity Completed or job claim.",
+        "security": [
+          {
+            "Bearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "activityId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "description": "Nonempty UUID; canonical identity compares its value, not lexical case."
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Owner-authorized committed acknowledgement or snapshot.",
+            "headers": {
+              "Cache-Control": {
+                "required": true,
+                "description": "no-store",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "Idempotency-Replayed": {
+                "required": true,
+                "description": "false for new committed acceptance; true for original immutable accepted outcome.",
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "false",
+                    "true"
+                  ]
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TrackUploadCompletion"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/UnexpectedStatus"
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "405": {
+            "$ref": "#/components/responses/MethodNotAllowed"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflict"
+          },
+          "413": {
+            "$ref": "#/components/responses/PayloadTooLarge"
+          },
+          "415": {
+            "$ref": "#/components/responses/UnsupportedMediaType"
+          },
+          "422": {
+            "$ref": "#/components/responses/ValidationError"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalError"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CompleteTrackUploadRequest"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/activities/{activityId}/track-points": {
+      "get": {
+        "operationId": "GetActivityTrack",
+        "tags": [
+          "Tracking"
+        ],
+        "description": "Private ascending sequence pages, default100/max500, limit+1. Stable matching data traverses once across hosts; Receiving may gain lower sequences, so reconcile/restart rather than assume cross-request snapshot. Derived timeClassification does not alter raw points/acknowledgements.",
+        "security": [
+          {
+            "Bearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "activityId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "description": "Nonempty UUID; canonical identity compares its value, not lexical case."
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 500,
+              "default": 100
+            }
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "maxLength": 4096
+            },
+            "description": "Protected owner/activity position, no expiry/page-size binding. Empty/invalid token422; raw>4096bytes400."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Owner-authorized committed acknowledgement or snapshot.",
+            "headers": {
+              "Cache-Control": {
+                "required": true,
+                "description": "no-store",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TrackPointPage"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/UnexpectedStatus"
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "405": {
+            "$ref": "#/components/responses/MethodNotAllowed"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflict"
+          },
+          "422": {
+            "$ref": "#/components/responses/ValidationError"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalError"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "securitySchemes": {
+      "Bearer": {
+        "type": "http",
+        "scheme": "bearer",
+        "bearerFormat": "JWT",
+        "description": "Existing external OIDC trust; active registered local identity+profile and strict activity owner required. No new provider scope."
+      }
+    },
+    "schemas": {
+      "TrackPointInput": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "sequenceNumber": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 1
+          },
+          "latitude": {
+            "type": "number",
+            "format": "double",
+            "minimum": -90,
+            "maximum": 90
+          },
+          "longitude": {
+            "type": "number",
+            "format": "double",
+            "minimum": -180,
+            "maximum": 180
+          },
+          "altitudeMeters": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "format": "double",
+            "description": "Finite if supplied; negative allowed."
+          },
+          "accuracyMeters": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "format": "double",
+            "minimum": 0,
+            "description": "Reported finite accuracy, not a guarantee; poor values retained."
+          },
+          "speedMetersPerSecond": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "format": "double",
+            "minimum": 0,
+            "description": "Reported finite nonnegative sample, not authoritative running speed."
+          },
+          "headingDegrees": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "format": "double",
+            "minimum": 0,
+            "exclusiveMaximum": 360
+          },
+          "recordedAtUtc": {
+            "type": "string",
+            "format": "date-time",
+            "description": "Explicit offset/Z, normalized UTC. Microsecond-representable instant; seventh fractional digit only zero; no silent rounding."
+          }
+        },
+        "required": [
+          "sequenceNumber",
+          "latitude",
+          "longitude",
+          "recordedAtUtc"
+        ]
+      },
+      "UploadTrackBatchRequest": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "batchId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Nonempty UUID; canonical identity compares its value, not lexical case."
+          },
+          "points": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 100,
+            "items": {
+              "$ref": "#/components/schemas/TrackPointInput"
+            }
+          }
+        },
+        "required": [
+          "batchId",
+          "points"
+        ],
+        "description": "Only known unique JSON fields. Semantic missing/null/range defects422; malformed/wrong scalar/duplicate field400. Point count above hard or configured new-batch maximum413. Same scope key compares sequence-sorted typed point tuples."
+      },
+      "TrackBatchAcknowledgement": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "activityId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Nonempty UUID; canonical identity compares its value, not lexical case."
+          },
+          "batchId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Nonempty UUID; canonical identity compares its value, not lexical case."
+          },
+          "acceptedPointCount": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100,
+            "description": "All recognized entries in this batch, including identical existing points. Not count of newly inserted observations."
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "Accepted"
+            ]
+          },
+          "alreadyProcessed": {
+            "type": "boolean",
+            "description": "True only for original accepted batch replay; no route-processing job implied."
+          }
+        },
+        "required": [
+          "activityId",
+          "batchId",
+          "acceptedPointCount",
+          "status",
+          "alreadyProcessed"
+        ]
+      },
+      "CompleteTrackUploadRequest": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "completionOperationId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Nonempty UUID; canonical identity compares its value, not lexical case."
+          },
+          "expectedPointCount": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
+          },
+          "lastSequenceNumber": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
+          }
+        },
+        "required": [
+          "completionOperationId",
+          "expectedPointCount",
+          "lastSequenceNumber"
+        ],
+        "description": "Expected count equals last sequence. Explicit0/0 is empty route. Only owned Processing may newly complete; invalid manifest422, actual dataset mismatch409 track_incomplete."
+      },
+      "TrackUploadCompletion": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "activityId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Nonempty UUID; canonical identity compares its value, not lexical case."
+          },
+          "uploadStatus": {
+            "type": "string",
+            "enum": [
+              "Completed"
+            ]
+          },
+          "receivedPointCount": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
+          },
+          "completedAtUtc": {
+            "type": "string",
+            "format": "date-time",
+            "description": "Explicit offset/Z, normalized UTC. Microsecond-representable instant; seventh fractional digit only zero; no silent rounding."
+          }
+        },
+        "required": [
+          "activityId",
+          "uploadStatus",
+          "receivedPointCount",
+          "completedAtUtc"
+        ],
+        "description": "Frozen original accepted4-field summary. Track upload completion never completes RunningActivity or schedules a processing job."
+      },
+      "ClassificationReference": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "startedAtUtc": {
+            "type": "string",
+            "format": "date-time",
+            "description": "Explicit offset/Z, normalized UTC. Microsecond-representable instant; seventh fractional digit only zero; no silent rounding."
+          },
+          "finishedAtUtc": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time",
+            "description": "Explicit offset/Z, normalized UTC. Microsecond-representable instant; seventh fractional digit only zero; no silent rounding."
+          },
+          "toleranceSeconds": {
+            "type": "integer",
+            "enum": [
+              5
+            ]
+          },
+          "isFinal": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "startedAtUtc",
+          "finishedAtUtc",
+          "toleranceSeconds",
+          "isFinal"
+        ],
+        "description": "Final iff finish is known. Completed upload uses frozen final bounds; no point/receipt rewrite or accuracy/motion guarantee."
+      },
+      "SequenceRange": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "from": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 1
+          },
+          "to": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 1
+          }
+        },
+        "required": [
+          "from",
+          "to"
+        ],
+        "description": "Inclusive positive range; to>=from. Sorted/maximal/disjoint in bounded feedback."
+      },
+      "TrackPoint": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "sequenceNumber": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 1
+          },
+          "latitude": {
+            "type": "number",
+            "format": "double",
+            "minimum": -90,
+            "maximum": 90
+          },
+          "longitude": {
+            "type": "number",
+            "format": "double",
+            "minimum": -180,
+            "maximum": 180
+          },
+          "altitudeMeters": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "format": "double",
+            "description": "Finite if supplied; negative allowed."
+          },
+          "accuracyMeters": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "format": "double",
+            "minimum": 0,
+            "description": "Reported finite accuracy, not a guarantee; poor values retained."
+          },
+          "speedMetersPerSecond": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "format": "double",
+            "minimum": 0,
+            "description": "Reported finite nonnegative sample, not authoritative running speed."
+          },
+          "headingDegrees": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "format": "double",
+            "minimum": 0,
+            "exclusiveMaximum": 360
+          },
+          "recordedAtUtc": {
+            "type": "string",
+            "format": "date-time",
+            "description": "Explicit offset/Z, normalized UTC. Microsecond-representable instant; seventh fractional digit only zero; no silent rounding."
+          },
+          "timeClassification": {
+            "type": "string",
+            "enum": [
+              "PendingFinalInterval",
+              "WithinFinalInterval",
+              "OutsideFinalInterval"
+            ],
+            "description": "Derived against response classificationReference. Not raw immutable point content, valid-moving-time evidence or a GPS metric."
+          }
+        },
+        "required": [
+          "sequenceNumber",
+          "latitude",
+          "longitude",
+          "altitudeMeters",
+          "accuracyMeters",
+          "speedMetersPerSecond",
+          "headingDegrees",
+          "recordedAtUtc",
+          "timeClassification"
+        ]
+      },
+      "TrackPointPage": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "activityId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Nonempty UUID; canonical identity compares its value, not lexical case."
+          },
+          "items": {
+            "type": "array",
+            "maxItems": 500,
+            "items": {
+              "$ref": "#/components/schemas/TrackPoint"
+            }
+          },
+          "nextCursor": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 4096
+          },
+          "hasMore": {
+            "type": "boolean"
+          },
+          "classificationReference": {
+            "$ref": "#/components/schemas/ClassificationReference"
+          }
+        },
+        "required": [
+          "activityId",
+          "items",
+          "nextCursor",
+          "hasMore",
+          "classificationReference"
+        ]
+      },
+      "TrackSyncStatus": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "activityId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Nonempty UUID; canonical identity compares its value, not lexical case."
+          },
+          "uploadStatus": {
+            "type": "string",
+            "enum": [
+              "Receiving",
+              "Completed"
+            ]
+          },
+          "receivedPointCount": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
+          },
+          "highestReceivedSequence": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
+          },
+          "missingSequenceRanges": {
+            "type": "array",
+            "maxItems": 100,
+            "items": {
+              "$ref": "#/components/schemas/SequenceRange"
+            }
+          },
+          "missingRangesTruncated": {
+            "type": "boolean"
+          },
+          "lastReceivedAtUtc": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time",
+            "description": "Explicit offset/Z, normalized UTC. Microsecond-representable instant; seventh fractional digit only zero; no silent rounding."
+          },
+          "completedAtUtc": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time",
+            "description": "Explicit offset/Z, normalized UTC. Microsecond-representable instant; seventh fractional digit only zero; no silent rounding."
+          },
+          "classificationReference": {
+            "$ref": "#/components/schemas/ClassificationReference"
+          }
+        },
+        "required": [
+          "activityId",
+          "uploadStatus",
+          "receivedPointCount",
+          "highestReceivedSequence",
+          "missingSequenceRanges",
+          "missingRangesTruncated",
+          "lastReceivedAtUtc",
+          "completedAtUtc",
+          "classificationReference"
+        ],
+        "description": "No row→Receiving0/0/null reception/completion/empty gaps, with no write. Highest is not final route length while Receiving. At most100 gaps; refresh after repair. No unbounded outlier/coordinate list."
+      },
+      "ValidationFailure": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "field": {
+            "type": "string"
+          },
+          "code": {
+            "type": "string"
+          },
+          "message": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "field",
+          "code",
+          "message"
+        ]
+      },
+      "ProblemDetails": {
+        "type": "object",
+        "required": [
+          "type",
+          "title",
+          "status",
+          "detail",
+          "instance",
+          "errorCode",
+          "traceId"
+        ],
+        "properties": {
+          "type": {
+            "type": "string",
+            "format": "uri",
+            "description": "Existing urn:pace:problem:<errorCode> convention."
+          },
+          "title": {
+            "type": "string"
+          },
+          "status": {
+            "type": "integer",
+            "minimum": 400,
+            "maximum": 599
+          },
+          "detail": {
+            "type": "string"
+          },
+          "instance": {
+            "type": "string",
+            "description": "Query-free request path."
+          },
+          "errorCode": {
+            "type": "string"
+          },
+          "traceId": {
+            "type": "string"
+          },
+          "errors": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            }
+          },
+          "validationErrors": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ValidationFailure"
+            }
+          }
+        },
+        "additionalProperties": true
+      },
+      "TrackIncompleteProblemDetails": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/ProblemDetails"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "errorCode": {
+                "type": "string",
+                "const": "track_incomplete"
+              },
+              "missingSequenceRanges": {
+                "type": "array",
+                "maxItems": 100,
+                "items": {
+                  "$ref": "#/components/schemas/SequenceRange"
+                }
+              },
+              "missingRangesTruncated": {
+                "type": "boolean"
+              },
+              "receivedPointCount": {
+                "type": "integer",
+                "format": "int64",
+                "minimum": 0
+              },
+              "highestReceivedSequence": {
+                "type": "integer",
+                "format": "int64",
+                "minimum": 0
+              },
+              "expectedPointCount": {
+                "type": "integer",
+                "format": "int64",
+                "minimum": 0
+              },
+              "lastSequenceNumber": {
+                "type": "integer",
+                "format": "int64",
+                "minimum": 0
+              }
+            },
+            "required": [
+              "missingSequenceRanges",
+              "missingRangesTruncated",
+              "receivedPointCount",
+              "highestReceivedSequence",
+              "expectedPointCount",
+              "lastSequenceNumber"
+            ]
+          }
+        ]
+      }
+    },
+    "responses": {
+      "BadRequest": {
+        "description": "Malformed/unknown/duplicate request member, scalar or raw oversized cursor; invalid_request.",
+        "headers": {
+          "Cache-Control": {
+            "required": true,
+            "description": "no-store",
+            "schema": {
+              "type": "string"
+            }
+          }
+        },
+        "content": {
+          "application/problem+json": {
+            "schema": {
+              "$ref": "#/components/schemas/ProblemDetails"
+            }
+          }
+        }
+      },
+      "Unauthorized": {
+        "description": "Missing/invalid Bearer user token; authentication_required.",
+        "headers": {
+          "Cache-Control": {
+            "required": true,
+            "description": "no-store",
+            "schema": {
+              "type": "string"
+            }
+          },
+          "WWW-Authenticate": {
+            "required": true,
+            "description": "Bearer challenge semantics; conditional for forbid.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        },
+        "content": {
+          "application/problem+json": {
+            "schema": {
+              "$ref": "#/components/schemas/ProblemDetails"
+            }
+          }
+        }
+      },
+      "Forbidden": {
+        "description": "Established access_denied or identity_disabled.",
+        "headers": {
+          "Cache-Control": {
+            "required": true,
+            "description": "no-store",
+            "schema": {
+              "type": "string"
+            }
+          },
+          "WWW-Authenticate": {
+            "required": false,
+            "description": "Bearer challenge semantics; conditional for forbid.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        },
+        "content": {
+          "application/problem+json": {
+            "schema": {
+              "$ref": "#/components/schemas/ProblemDetails"
+            }
+          }
+        }
+      },
+      "NotFound": {
+        "description": "Activity absent or inaccessible→activity_not_found; current missing profile→athlete_not_found.",
+        "headers": {
+          "Cache-Control": {
+            "required": true,
+            "description": "no-store",
+            "schema": {
+              "type": "string"
+            }
+          }
+        },
+        "content": {
+          "application/problem+json": {
+            "schema": {
+              "$ref": "#/components/schemas/ProblemDetails"
+            }
+          }
+        }
+      },
+      "MethodNotAllowed": {
+        "description": "Routing method_not_allowed; preserve Allow.",
+        "headers": {
+          "Cache-Control": {
+            "required": true,
+            "description": "no-store",
+            "schema": {
+              "type": "string"
+            }
+          },
+          "Allow": {
+            "required": true,
+            "description": "Routing-supplied supported methods.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        },
+        "content": {
+          "application/problem+json": {
+            "schema": {
+              "$ref": "#/components/schemas/ProblemDetails"
+            }
+          }
+        }
+      },
+      "Conflict": {
+        "description": "Established identity registration or invalid activity state; track_batch_conflict/track_point_conflict/track_upload_already_completed/track_concurrency_conflict; completion also track_incomplete with allowlisted bounded details.",
+        "headers": {
+          "Cache-Control": {
+            "required": true,
+            "description": "no-store",
+            "schema": {
+              "type": "string"
+            }
+          }
+        },
+        "content": {
+          "application/problem+json": {
+            "schema": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                {
+                  "$ref": "#/components/schemas/TrackIncompleteProblemDetails"
+                }
+              ]
+            }
+          }
+        }
+      },
+      "PayloadTooLarge": {
+        "description": "Body bytes→payload_too_large; too many batch points→track_batch_too_large. No accepted key reservation.",
+        "headers": {
+          "Cache-Control": {
+            "required": true,
+            "description": "no-store",
+            "schema": {
+              "type": "string"
+            }
+          }
+        },
+        "content": {
+          "application/problem+json": {
+            "schema": {
+              "$ref": "#/components/schemas/ProblemDetails"
+            }
+          }
+        }
+      },
+      "UnsupportedMediaType": {
+        "description": "Use application/json; checked before parsing.",
+        "headers": {
+          "Cache-Control": {
+            "required": true,
+            "description": "no-store",
+            "schema": {
+              "type": "string"
+            }
+          }
+        },
+        "content": {
+          "application/problem+json": {
+            "schema": {
+              "$ref": "#/components/schemas/ProblemDetails"
+            }
+          }
+        }
+      },
+      "ValidationError": {
+        "description": "invalid_gps_coordinates/invalid_gps_timestamp/invalid_track_batch or shared validation_error for manifest/query/cursor. Safe grouped fields, no attempted location payload.",
+        "headers": {
+          "Cache-Control": {
+            "required": true,
+            "description": "no-store",
+            "schema": {
+              "type": "string"
+            }
+          }
+        },
+        "content": {
+          "application/problem+json": {
+            "schema": {
+              "$ref": "#/components/schemas/ProblemDetails"
+            }
+          }
+        }
+      },
+      "RateLimited": {
+        "description": "Existing rate_limit_exceeded; retry original IDs after backoff.",
+        "headers": {
+          "Cache-Control": {
+            "required": true,
+            "description": "no-store",
+            "schema": {
+              "type": "string"
+            }
+          },
+          "Retry-After": {
+            "required": false,
+            "description": "Delta seconds when provided by the rate lease.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        },
+        "content": {
+          "application/problem+json": {
+            "schema": {
+              "$ref": "#/components/schemas/ProblemDetails"
+            }
+          }
+        }
+      },
+      "InternalError": {
+        "description": "Unknown fault/code/corrupt stored contract version/details→internal_error. No raw internals.",
+        "headers": {
+          "Cache-Control": {
+            "required": true,
+            "description": "no-store",
+            "schema": {
+              "type": "string"
+            }
+          }
+        },
+        "content": {
+          "application/problem+json": {
+            "schema": {
+              "$ref": "#/components/schemas/ProblemDetails"
+            }
+          }
+        }
+      },
+      "Unavailable": {
+        "description": "Recognized temporary dependency or uncertain commit→service_unavailable; identical resend resolves actual outcome.",
+        "headers": {
+          "Cache-Control": {
+            "required": true,
+            "description": "no-store",
+            "schema": {
+              "type": "string"
+            }
+          }
+        },
+        "content": {
+          "application/problem+json": {
+            "schema": {
+              "$ref": "#/components/schemas/ProblemDetails"
+            }
+          }
+        }
+      },
+      "UnexpectedStatus": {
+        "description": "Applicable ordinary status uses existing centralized Problem Details, never a second Tracking writer.",
+        "headers": {
+          "Cache-Control": {
+            "required": true,
+            "description": "no-store",
+            "schema": {
+              "type": "string"
+            }
+          }
+        },
+        "content": {
+          "application/problem+json": {
+            "schema": {
+              "$ref": "#/components/schemas/ProblemDetails"
+            }
+          }
+        }
+      }
+    }
+  }
+}

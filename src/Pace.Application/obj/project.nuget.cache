@@ -1,0 +1,12 @@
+{
+  "version": 2,
+  "dgSpecHash": "9FzCDSMEGGI=",
+  "success": true,
+  "projectFilePath": "/Users/licona/Documents/repos/pace-api/src/Pace.Application/Pace.Application.csproj",
+  "expectedPackageFiles": [
+    "/Users/licona/.nuget/packages/fluentvalidation/12.2.0/fluentvalidation.12.2.0.nupkg.sha512",
+    "/Users/licona/.nuget/packages/fluentvalidation.dependencyinjectionextensions/12.2.0/fluentvalidation.dependencyinjectionextensions.12.2.0.nupkg.sha512",
+    "/Users/licona/.nuget/packages/microsoft.extensions.dependencyinjection.abstractions/2.1.0/microsoft.extensions.dependencyinjection.abstractions.2.1.0.nupkg.sha512"
+  ],
+  "logs": []
+}

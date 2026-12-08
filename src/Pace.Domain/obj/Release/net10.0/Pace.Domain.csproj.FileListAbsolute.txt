@@ -1,0 +1,11 @@
+/Users/licona/Documents/repos/ll-pace-api/src/Pace.Domain/bin/Release/net10.0/Pace.Domain.deps.json
+/Users/licona/Documents/repos/ll-pace-api/src/Pace.Domain/bin/Release/net10.0/Pace.Domain.dll
+/Users/licona/Documents/repos/ll-pace-api/src/Pace.Domain/bin/Release/net10.0/Pace.Domain.pdb
+/Users/licona/Documents/repos/ll-pace-api/src/Pace.Domain/obj/Release/net10.0/Pace.Domain.GeneratedMSBuildEditorConfig.editorconfig
+/Users/licona/Documents/repos/ll-pace-api/src/Pace.Domain/obj/Release/net10.0/Pace.Domain.AssemblyInfoInputs.cache
+/Users/licona/Documents/repos/ll-pace-api/src/Pace.Domain/obj/Release/net10.0/Pace.Domain.AssemblyInfo.cs
+/Users/licona/Documents/repos/ll-pace-api/src/Pace.Domain/obj/Release/net10.0/Pace.Domain.csproj.CoreCompileInputs.cache
+/Users/licona/Documents/repos/ll-pace-api/src/Pace.Domain/obj/Release/net10.0/Pace.Domain.dll
+/Users/licona/Documents/repos/ll-pace-api/src/Pace.Domain/obj/Release/net10.0/refint/Pace.Domain.dll
+/Users/licona/Documents/repos/ll-pace-api/src/Pace.Domain/obj/Release/net10.0/Pace.Domain.pdb
+/Users/licona/Documents/repos/ll-pace-api/src/Pace.Domain/obj/Release/net10.0/ref/Pace.Domain.dll

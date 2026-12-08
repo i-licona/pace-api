@@ -1,0 +1,262 @@
+openapi: 3.0.3
+info:
+  title: PACE SPEC-002 Identity and Errors
+  version: 1.0.0
+  description: Planning contract delta; SPEC-001 successful health/system contracts remain unchanged; readiness 503 now uses Problem Details. All problem responses carry traceId and stable errorCode. HEAD responses omit bodies.
+servers:
+  - url: http://localhost:8080
+security:
+  - bearerAuth: []
+paths:
+  /health/ready:
+    get:
+      operationId: GetReadiness
+      summary: Check PostgreSQL readiness
+      security: []
+      responses:
+        '200':
+          description: Healthy; unchanged SPEC-001 success payload
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [status]
+                properties:
+                  status:
+                    type: string
+                    enum: [Healthy]
+        '503':
+          $ref: '#/components/responses/Unavailable'
+  /api/v1/identity/registrations:
+    post:
+      operationId: RegisterIdentity
+      summary: Register or retrieve the trusted current external identity
+      description: Requires pace.identity.register scope. Uses trusted token issuer/subject. Returns 200 on first registration and retries; an existing displayName is not updated.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RegisterIdentityRequest'
+      responses:
+        '200':
+          description: Existing or newly created active identity
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Identity'
+        '400':
+          $ref: '#/components/responses/ValidationOrRequestError'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '413':
+          $ref: '#/components/responses/PayloadTooLarge'
+        '415':
+          $ref: '#/components/responses/UnsupportedMediaType'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        '500':
+          $ref: '#/components/responses/InternalError'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+        default:
+          $ref: '#/components/responses/GenericError'
+  /api/v1/identity/me:
+    get:
+      operationId: GetCurrentIdentity
+      summary: Read the registered local identity without creating one
+      description: Requires pace.identity.read scope; returns 409 identity_registration_required if unregistered and 403 identity_disabled if inactive.
+      responses:
+        '200':
+          description: Current active local identity
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Identity'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        '500':
+          $ref: '#/components/responses/InternalError'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+        default:
+          $ref: '#/components/responses/GenericError'
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+      description: Provider-issued user access token for pace-api, not an ID token. External Authorization Code + PKCE details are in oidc-flutter.md.
+  schemas:
+    RegisterIdentityRequest:
+      type: object
+      additionalProperties: false
+      required: [displayName]
+      properties:
+        displayName:
+          type: string
+          minLength: 1
+          maxLength: 100
+          description: Trim outer whitespace; 1–100 Unicode scalar values after trim; no control characters. API rejects unknown JSON members.
+    Identity:
+      type: object
+      required: [id, displayName, createdAtUtc]
+      properties:
+        id:
+          type: string
+          format: uuid
+        displayName:
+          type: string
+        createdAtUtc:
+          type: string
+          format: date-time
+    Problem:
+      type: object
+      required: [type, title, status, detail, instance, traceId, errorCode]
+      additionalProperties: true
+      properties:
+        type:
+          type: string
+          format: uri
+          example: urn:pace:problem:validation_failed
+        title:
+          type: string
+        status:
+          type: integer
+          minimum: 400
+          maximum: 599
+        detail:
+          type: string
+        instance:
+          type: string
+          description: Request path without query string
+        traceId:
+          type: string
+          minLength: 1
+        errorCode:
+          type: string
+          pattern: '^[a-z][a-z0-9_]*$'
+    ValidationProblem:
+      allOf:
+        - $ref: '#/components/schemas/Problem'
+        - type: object
+          required: [errors, validationErrors]
+          properties:
+            errors:
+              type: object
+              additionalProperties:
+                type: array
+                minItems: 1
+                items:
+                  type: string
+            validationErrors:
+              type: array
+              minItems: 1
+              items:
+                type: object
+                required: [field, code, message]
+                properties:
+                  field:
+                    type: string
+                  code:
+                    type: string
+                  message:
+                    type: string
+  responses:
+    ValidationOrRequestError:
+      description: validation_failed (grouped fields) or invalid_request (malformed/missing body). All generated errors include Cache-Control no-store.
+      content:
+        application/problem+json:
+          schema:
+            oneOf:
+              - $ref: '#/components/schemas/ValidationProblem'
+              - allOf:
+                  - $ref: '#/components/schemas/Problem'
+                  - not:
+                      required: [errors]
+    Unauthorized:
+      description: authentication_required; missing or invalid credentials
+      headers:
+        WWW-Authenticate:
+          required: true
+          schema:
+            type: string
+          description: Preserved default Bearer challenge; raw validation details excluded.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+    Forbidden:
+      description: access_denied or identity_disabled; optional Bearer insufficient_scope header for identified scope failures
+      headers:
+        WWW-Authenticate:
+          schema:
+            type: string
+          description: Present for known insufficient scope; not invented for account disablement.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+    Conflict:
+      description: conflict, concurrency_conflict or identity_registration_required
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+    PayloadTooLarge:
+      description: payload_too_large when rejection enters the managed pipeline
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+    UnsupportedMediaType:
+      description: unsupported_media_type
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+    RateLimited:
+      description: rate_limit_exceeded
+      headers:
+        Retry-After:
+          schema:
+            type: string
+          description: Nonnegative delta seconds when supplied by limiter lease metadata.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+    InternalError:
+      description: internal_error; no raw exception details
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+    Unavailable:
+      description: service_unavailable; identity persistence temporarily unavailable or readiness database check failed; no connection details exposed
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+    GenericError:
+      description: Other applicable status from error-catalog.md; unmatched routing 404 and method 405 are pipeline outcomes, not fictitious resource operations. Method rejection preserves Allow.
+      headers:
+        Allow:
+          schema:
+            type: string
+          description: Required for routing method-not-allowed responses.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'

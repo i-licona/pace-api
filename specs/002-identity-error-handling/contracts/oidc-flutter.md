@@ -1,0 +1,27 @@
+# Configurable OIDC and Flutter native requirements
+
+## Provider reference and API configuration
+
+Use Keycloak as the reference standards-based external provider, integrated through ASP.NET Core JwtBearer rather than a Keycloak SDK. Another provider may replace it if it supplies HTTPS OIDC discovery/JWKS, signed user JWT access tokens, configured audience and agreed permission claims. No provider installation or account change occurs during planning.
+
+Reference issuer: `https://identity.example.test/realms/pace`; discovery is issuer + `/.well-known/openid-configuration`. API audience: `pace-api`. These are documentation examples, not deployed endpoints. Configure `Authentication__Oidc__Authority`, `Authentication__Oidc__Audience`, `Authentication__Oidc__RequireHttpsMetadata`, `Authentication__Oidc__AllowedAlgorithms__0`, `Authentication__Oidc__ClockSkewSeconds` and `Authentication__Oidc__AccessTokenProfile` (KeycloakBearer reference profile) and `Authentication__Oidc__AllowedClientIds__0` (pace-flutter reference). The reference profile requires token payload typ=Bearer; ID token payload is not accepted. Provider changes must include an equivalent tested access-token profile, not simply relax token validation.
+
+Register Flutter as public client `pace-flutter`: client authentication off, Standard Flow on, PKCE S256 required, implicit and direct access grants off. Configure an API audience mapper for pace-api and delegated scopes `pace.identity.register` and `pace.identity.read`. API accepts only the configured issuer, audience, allowed algorithms and nonempty sub; MapInboundClaims=false. Provider roles are not automatically PACE permissions. No user is an administrator by default. Restrict accepted authorized-party (azp/client_id) to the configured native public client allowlist (pace-flutter reference); service accounts and token exchange into that client are disabled. This user-client restriction plus the access-token profile rejects app-only tokens; sub presence alone does not prove a human user.
+
+Document allowed production redirect URIs per iOS/Android application, with exact matching and no wildcards. Prefer app-claimed HTTPS Universal Links/App Links; a registered reverse-domain private scheme is an explicit native fallback with collision considerations. Keep separate public client registrations for environments. Require HTTPS metadata in production; use a dedicated local override only for disposable local provider/tests. Tokens/authorization codes must never be logged.
+
+## Flutter Authorization Code with PKCE
+
+1. Use a maintained native OIDC/AppAuth-compatible SDK and the operating system browser/auth session, not an embedded WebView. Specific Flutter package selection is deferred to the mobile repository.
+2. Generate cryptographically random state, nonce and PKCE verifier per attempt. Use S256; bind verifier/state/nonce to that attempt and clear them after completion.
+3. Request `response_type=code`, public client_id, exact redirect_uri, scopes `openid pace.identity.register pace.identity.read`, state, nonce, code_challenge and code_challenge_method=S256. Request offline_access only if offline refresh is approved/configured; no need for profile/email scopes for this slice.
+4. Validate callback state, exchange code at the discovered token endpoint with code_verifier and redirect_uri; never embed a client secret. Delegate ID-token signature/issuer/audience/nonce validation to the SDK. Send only the API access token as Authorization: Bearer to PACE; ID token is not an API credential.
+5. Store refresh/access tokens in OS-backed secure storage; avoid shared preferences/plaintext. Apply refresh token rotation according to provider capabilities and serialize concurrent refresh attempts. On invalid_grant clear tokens and reauthenticate. API 401 can trigger one refresh/retry; do not loop indefinitely. A 403 is not fixed by automatic re-login.
+6. Explicitly POST registration after first sign-in. GET current identity is read-only. Never supply provider subject/issuer in registration body. Handle identity_registration_required as an onboarding outcome; preserve valid displayName across a network retry.
+7. Refresh/sign-out are provider operations; PACE exposes no token exchange or password endpoint. Clear local credentials on sign-out; use provider RP-initiated logout where supported. Short-lived access tokens can remain valid until expiry after provider logout; immediate revocation is not promised by offline JWT validation. Local disabled status is checked on identity operations.
+
+## Provider verification before implementation acceptance
+
+Verify discovery issuer exact match, JWKS HTTPS and rollover, access-token audience mapper, user-only token marker, scope claim shape, exp/nbf, exact redirect registration and S256 enforcement. Run a manual native/browser authorization-code smoke test against a disposable reference realm; deterministic CI authentication tests use real JwtBearer with a local discovery/JWKS fixture and do not depend on a live external service.
+
+Sources: [Keycloak OIDC endpoints](https://www.keycloak.org/securing-apps/oidc-layers), [OAuth native applications RFC 8252](https://www.rfc-editor.org/rfc/rfc8252), [PKCE RFC 7636](https://www.rfc-editor.org/rfc/rfc7636), [JWT Bearer configuration](https://learn.microsoft.com/en-us/aspnet/core/security/authentication/configure-jwt-bearer-authentication?view=aspnetcore-10.0).
